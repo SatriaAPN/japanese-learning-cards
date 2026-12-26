@@ -4,7 +4,7 @@ A playful flash-card app for learning katakana. It's one HTML page, with no buil
 
 - **Three ways to answer:** tap one of 4 choices, type the romaji, or draw. Wrong choices are picked from look-alikes (シ/ツ, ソ/ン, ク/ケ/タ, …) so you can't guess by elimination.
 - **Draw mode:** the app shows a sound like "ji" and you draw ジ with your finger. Your drawing is checked on the device, with no server: it's compared with each kana's shape, and ゛/゜ are checked separately as the last strokes. If the check gets it wrong, tap "I drew it right" or "Mark it wrong". Stroke direction matters for シ/ツ and ソ/ン.
-- **Word mode:** 128 everyday loanwords in 8 themes (food, drinks, tech, places, travel, sports & fun, things, world). You see "piza · pizza 🍕" and draw ピザ, one box per katakana, including ー and small ッャュョァィェォ. Small kana have to be drawn small.
+- **Word mode:** 128 everyday loanwords in 8 themes (food, drinks, tech, places, travel, sports & fun, things, world). You see "piza · pizza 🍕" and draw ピザ, one box per katakana, including ー and small ッャュョァィェォ. Small kana have to be drawn small. Turn on **🙈 pizza only** to hide the spelling and see just the meaning. You draw the word from memory and can tap "show spelling 👀" if you get stuck.
 - **Both directions:** カ → ka, ka → カ, or a mix.
 - **Pick your rows:** the 46 basic kana plus the 25 voiced ones (ガ, ザ, ダ, バ, パ).
 - **Focuses on what you miss:** cards you get wrong come back later in the same round and show up more often afterwards. Progress is saved on your device.

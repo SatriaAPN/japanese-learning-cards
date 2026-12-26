@@ -613,6 +613,13 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
           <button type="button" data-set="practice" data-val="words"><span lang="ja">ピザ</span> Words</button>
         </div>
       </div>
+      <div class="field" id="fieldSpell">
+        <p class="label">Show me</p>
+        <div class="seg" role="group" aria-label="Word prompt">
+          <button type="button" data-set="spell" data-val="show">piza · pizza</button>
+          <button type="button" data-set="spell" data-val="hide">🙈 pizza only</button>
+        </div>
+      </div>
       <div class="field" id="fieldMode">
         <p class="label">Answer by</p>
         <div class="seg" role="group" aria-label="Answer by">
@@ -697,6 +704,7 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
         <div class="card-hint" id="cardHint"></div>
         <div class="prompt" id="prompt"></div>
         <div class="prompt-sub" id="promptSub" hidden></div>
+        <button type="button" class="fixlink" id="peekBtn" hidden>show spelling 👀</button>
         <div class="reveal" id="reveal" aria-live="polite"></div>
       </div>
     </div>
@@ -945,7 +953,7 @@ const LINES = {
 /* ================= storage ================= */
 
 const STORE_KEY = 'katakata:v1';
-const DEFAULTS = { practice: 'kana', mode: 'tap', dir: 'fwd', count: 20, rows: ['a', 'k'], themes: ['food', 'drinks'], sound: true, vibrate: true };
+const DEFAULTS = { practice: 'kana', mode: 'tap', dir: 'fwd', count: 20, rows: ['a', 'k'], themes: ['food', 'drinks'], spell: 'show', sound: true, vibrate: true };
 const store = loadStore();
 
 function loadStore() {
@@ -955,6 +963,7 @@ function loadStore() {
   const s = Object.assign({}, DEFAULTS, saved);
   if (!['kana', 'words'].includes(s.practice)) s.practice = DEFAULTS.practice;
   if (!['tap', 'type', 'draw'].includes(s.mode)) s.mode = DEFAULTS.mode;
+  if (!['show', 'hide'].includes(s.spell)) s.spell = DEFAULTS.spell;
   s.themes = Array.isArray(s.themes) ? s.themes.filter(id => THEMES.some(t => t.id === id)) : DEFAULTS.themes.slice();
   if (!['fwd', 'rev', 'mix'].includes(s.dir)) s.dir = DEFAULTS.dir;
   if (![10, 20, 30].includes(s.count)) s.count = DEFAULTS.count;
@@ -1426,11 +1435,15 @@ function renderHome() {
   });
   const words = s.practice === 'words';
   $('#fieldMode').hidden = words;
+  $('#fieldSpell').hidden = !words;
   $('#fieldDir').hidden = words;
   $('#rowsPanel').hidden = words;
   $('#themesPanel').hidden = !words;
   const hint = $('#modeHint');
-  if (words) hint.innerHTML = 'Word mode: you see “piza · pizza 🍕” and draw <span lang="ja">ピザ</span>, one box per katakana. Draw small <span lang="ja">ッャュョ</span> small!';
+  if (words) hint.innerHTML = (s.spell === 'hide'
+    ? 'Word mode: you see only “pizza 🍕” and draw <span lang="ja">ピザ</span> from memory, one box per katakana.'
+    : 'Word mode: you see “piza · pizza 🍕” and draw <span lang="ja">ピザ</span>, one box per katakana.') +
+    ' Draw small <span lang="ja">ッャュョ</span> small!';
   else if (s.mode === 'draw') hint.innerHTML = 'Draw mode: you see the sound, like “ji”, and draw the katakana.';
   else if (s.mode === 'type' && s.dir !== 'fwd') hint.innerHTML = 'Heads up: ka → <span lang="ja">カ</span> cards are always tap-to-answer.';
   else hint.innerHTML = '';
@@ -1652,15 +1665,19 @@ function renderCard() {
   $('#cardHint').textContent = c.drawing ? 'Draw the katakana for…' : c.dir === 'fwd' ? 'What sound is this?' : 'Find the katakana for…';
   screens.quiz.classList.toggle('drawing', c.drawing);
   screens.quiz.classList.toggle('wording', c.word);
+  // "Hide spelling": the meaning becomes the prompt and the romaji stays hidden unless peeked at.
+  const hideSpell = c.word && store.settings.spell === 'hide';
   const sub = $('#promptSub');
-  sub.hidden = !c.word;
-  sub.textContent = c.word ? k.meaning : '';
+  sub.hidden = !c.word || hideSpell;
+  sub.textContent = c.word && !hideSpell ? k.meaning : '';
+  $('#peekBtn').hidden = !hideSpell;
   const prompt = $('#prompt');
   prompt.className = 'prompt ' + (c.dir === 'fwd' ? 'is-kana' : 'is-romaji');
   prompt.lang = c.dir === 'fwd' ? 'ja' : 'en';
-  prompt.textContent = c.dir === 'fwd' ? c.id : promptText(k);
-  // Long romaji like "basukettobooru" shrinks to stay on one line.
-  prompt.style.fontSize = c.word ? `min(${Math.floor(600 / Math.max(7, k.romaji.length))}px, 13vw, 7dvh)` : '';
+  prompt.textContent = hideSpell ? k.meaning : c.dir === 'fwd' ? c.id : promptText(k);
+  // Long prompts like "basukettobooru" shrink to stay on one line.
+  const len = hideSpell ? [...k.meaning].length + 1 : c.word ? k.romaji.length : 0;
+  prompt.style.fontSize = c.word ? `min(${Math.floor(600 / Math.max(7, len))}px, 13vw, 7dvh)` : '';
   $('#reveal').innerHTML = '';
   setMood(screens.quiz, 'idle');
   $('#nextBtn').hidden = true;
@@ -1721,7 +1738,7 @@ function answer(correct, info = {}) {
   setProgress(q);
 
   const main = c.word
-    ? `<span lang="ja">${c.id}</span>`
+    ? `<span lang="ja">${c.id}</span>${store.settings.spell === 'hide' ? ` · ${k.romaji}` : ''}`
     : c.dir === 'fwd'
     ? `<span lang="ja">${c.id}</span> = ${k.romaji}`
     : `${promptText(k)} = <span lang="ja">${c.id}</span>`;
@@ -1786,6 +1803,7 @@ function answer(correct, info = {}) {
   }
   updateCombo(correct);
   if (c.drawing) {
+    $('#peekBtn').hidden = true;
     if (!c.word) Draw.results = [{ ok: correct }];
     else if (!Draw.results) Draw.results = c.chars.map(() => ({ ok: correct }));
     showSlot(Draw.at);
@@ -2157,6 +2175,13 @@ function checkDrawing() {
   answer(ok, { drawnText: Draw.results.map((r, i) => (r.ok ? c.chars[i] : r.seen)).join(''), sizeNote: Draw.results.some(r => r.size) });
 }
 $('#drawCheck').addEventListener('click', checkDrawing);
+$('#peekBtn').addEventListener('click', () => {
+  if (!quiz || !quiz.card || !quiz.card.word) return;
+  const sub = $('#promptSub');
+  sub.textContent = WORDS[quiz.card.id].romaji;
+  sub.hidden = false;
+  $('#peekBtn').hidden = true;
+});
 
 // "I drew it right" / "Mark it wrong": undo the verdict, then answer again the other way.
 function snapshot(q) {
