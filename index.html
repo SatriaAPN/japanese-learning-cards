@@ -431,6 +431,49 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sky); outli
 #quiz.drawing .reveal { min-height: 40px; }
 #quiz.drawing .answers { flex: 1; justify-content: center; }
 @media (max-height: 780px) { #quiz.drawing .qhero { display: none; } }
+.prompt-sub { font-size: 16px; font-weight: 800; color: var(--ink-soft); margin-top: -4px; }
+#quiz.wording .pad { width: min(100%, 320px, 36dvh); }
+@media (max-height: 880px) { #quiz.wording .qhero { display: none; } }
+
+/* word boxes: one per katakana */
+.slots { display: flex; justify-content: center; gap: 6px; width: min(100%, 340px); }
+.slots.done { margin-bottom: 22px; }
+.slot {
+  position: relative;
+  flex: 0 1 46px; min-width: 0;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: 2.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 2px 0 var(--shade);
+}
+.slot canvas { display: block; width: 100%; height: 100%; border-radius: 9px; pointer-events: none; }
+.slot.at { outline: 3px solid var(--sky); outline-offset: 2px; }
+.slot.good { background: var(--good-soft); }
+.slot.bad { background: var(--bad-soft); }
+.slot .s-ans { position: absolute; left: 0; right: 0; top: 100%; margin-top: 3px; font-size: 16px; font-weight: 800; text-align: center; line-height: 1; }
+.slot.bad .s-ans { color: var(--bad); }
+
+/* theme picker */
+.themes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+.theme {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: 16px;
+  border: 2.5px solid var(--line);
+  background: var(--surface-2);
+  box-shadow: 0 3px 0 var(--shade);
+  transition: transform .08s, box-shadow .08s, background-color .15s;
+}
+.theme:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shade); }
+.theme[aria-pressed="true"] { background: var(--sun); color: var(--on-color); }
+.theme .t-name { font-size: 16px; font-weight: 800; }
+.theme .t-sub { font-size: 12px; font-weight: 700; opacity: .75; }
+.theme .t-eg { font-size: 13px; font-weight: 800; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.mchip.is-word b { font-size: 20px; }
 
 @media (max-height: 640px) {
   .qhero { display: none; }
@@ -564,6 +607,13 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
 
     <div class="panel">
       <div class="field">
+        <p class="label">Practice</p>
+        <div class="seg" role="group" aria-label="Practice">
+          <button type="button" data-set="practice" data-val="kana"><span lang="ja">カ</span> Kana</button>
+          <button type="button" data-set="practice" data-val="words"><span lang="ja">ピザ</span> Words</button>
+        </div>
+      </div>
+      <div class="field" id="fieldMode">
         <p class="label">Answer by</p>
         <div class="seg" role="group" aria-label="Answer by">
           <button type="button" data-set="mode" data-val="tap">👆 Tap</button>
@@ -571,7 +621,7 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
           <button type="button" data-set="mode" data-val="draw">✍️ Draw</button>
         </div>
       </div>
-      <div class="field">
+      <div class="field" id="fieldDir">
         <p class="label">Quiz me on</p>
         <div class="seg" role="group" aria-label="Quiz direction" id="dirSeg">
           <button type="button" data-set="dir" data-val="fwd"><span lang="ja">カ</span> → ka</button>
@@ -590,7 +640,19 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
       <p class="hint" id="modeHint" hidden></p>
     </div>
 
-    <div class="panel">
+    <div class="panel" id="themesPanel" hidden>
+      <div class="rows-head">
+        <p class="label">Pick your themes</p>
+        <span class="summary" id="wordSummary"></span>
+      </div>
+      <div class="quick">
+        <button type="button" class="chip" data-tquick="all">All</button>
+        <button type="button" class="chip" data-tquick="none">Clear</button>
+      </div>
+      <div class="themes" id="themes"></div>
+    </div>
+
+    <div class="panel" id="rowsPanel">
       <div class="rows-head">
         <p class="label">Pick your rows</p>
         <span class="summary" id="summary"></span>
@@ -634,6 +696,7 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
       <div class="card" id="card">
         <div class="card-hint" id="cardHint"></div>
         <div class="prompt" id="prompt"></div>
+        <div class="prompt-sub" id="promptSub" hidden></div>
         <div class="reveal" id="reveal" aria-live="polite"></div>
       </div>
     </div>
@@ -648,6 +711,7 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
         <button type="button" class="btn" id="skipBtn" aria-label="I don't know, show me">?</button>
       </form>
       <div class="drawbox" id="drawBox" hidden>
+        <div class="slots" id="slots" hidden></div>
         <div class="pad" id="pad">
           <canvas id="padCanvas" aria-label="Drawing pad: draw the katakana here"></canvas>
           <span class="pad-empty" id="padEmpty">draw here ✍️</span>
@@ -743,6 +807,67 @@ for (const [rowId, group, spec] of ROW_DEFS) {
 KANA['ヂ'].label = 'ji (di)';
 KANA['ヅ'].label = 'zu (du)';
 
+// Everyday loanwords, by theme: [theme id, name, icon, "word:romaji:meaning | …"].
+// Every word uses only kana the draw pad knows: the 71 cards, small ァィゥェォッャュョ, and ー.
+const WORD_DEFS = [
+  ['food', 'Food', '🍕',
+    'ピザ:piza:pizza 🍕|パン:pan:bread 🍞|ケーキ:keeki:cake 🍰|アイス:aisu:ice cream 🍦|カレー:karee:curry 🍛|' +
+    'ラーメン:raamen:ramen 🍜|サラダ:sarada:salad 🥗|ハンバーガー:hanbaagaa:hamburger 🍔|サンドイッチ:sandoitchi:sandwich 🥪|' +
+    'ステーキ:suteeki:steak 🥩|チーズ:chiizu:cheese 🧀|バター:bataa:butter 🧈|トマト:tomato:tomato 🍅|バナナ:banana:banana 🍌|' +
+    'メロン:meron:melon 🍈|レモン:remon:lemon 🍋|オレンジ:orenji:orange 🍊|チョコレート:chokoreeto:chocolate 🍫|' +
+    'クッキー:kukkii:cookie 🍪|ドーナツ:doonatsu:donut 🍩|スープ:suupu:soup 🥣|パスタ:pasuta:pasta 🍝|ポテト:poteto:fries 🍟|' +
+    'ソーセージ:sooseeji:sausage 🌭|ヨーグルト:yooguruto:yogurt|キャンディー:kyandii:candy 🍬'],
+  ['drinks', 'Drinks', '☕',
+    'コーヒー:koohii:coffee ☕|ジュース:juusu:juice 🧃|ミルク:miruku:milk 🥛|ビール:biiru:beer 🍺|ワイン:wain:wine 🍷|' +
+    'コーラ:koora:cola 🥤|ティー:tii:tea 🍵|ミルクティー:mirukutii:milk tea 🧋|ウイスキー:uisukii:whisky 🥃|ソーダ:sooda:soda'],
+  ['tech', 'Tech', '📱',
+    'スマホ:sumaho:smartphone 📱|テレビ:terebi:TV 📺|カメラ:kamera:camera 📷|パソコン:pasokon:computer 💻|メール:meeru:email 📧|' +
+    'インターネット:intaanetto:internet 🌐|ゲーム:geemu:video game 🎮|アプリ:apuri:app|パスワード:pasuwaado:password 🔑|' +
+    'マウス:mausu:mouse 🖱️|キーボード:kiiboodo:keyboard ⌨️|ロボット:robotto:robot 🤖|ビデオ:bideo:video 📼|ラジオ:rajio:radio 📻|' +
+    'バッテリー:batterii:battery 🔋|プリンター:purintaa:printer 🖨️'],
+  ['places', 'Places', '🏙️',
+    'ホテル:hoteru:hotel 🏨|レストラン:resutoran:restaurant 🍽️|デパート:depaato:department store 🏬|スーパー:suupaa:supermarket 🛒|' +
+    'コンビニ:konbini:convenience store 🏪|カフェ:kafe:café|トイレ:toire:toilet 🚻|エレベーター:erebeetaa:elevator 🛗|' +
+    'ビル:biru:building 🏢|アパート:apaato:apartment 🏠|プール:puuru:swimming pool 🏊|ジム:jimu:gym 🏋️|オフィス:ofisu:office|' +
+    'キッチン:kitchin:kitchen 🍳'],
+  ['travel', 'Travel', '🚌',
+    'バス:basu:bus 🚌|タクシー:takushii:taxi 🚕|トラック:torakku:truck 🚚|バイク:baiku:motorbike 🏍️|ヘリコプター:herikoputaa:helicopter 🚁|' +
+    'ボート:booto:boat 🚤|チケット:chiketto:ticket 🎫|パスポート:pasupooto:passport 🛂|スーツケース:suutsukeesu:suitcase 🧳|' +
+    'ガイド:gaido:guide|ツアー:tsuaa:tour'],
+  ['fun', 'Sports & fun', '⚽',
+    'サッカー:sakkaa:soccer ⚽|テニス:tenisu:tennis 🎾|ゴルフ:gorufu:golf ⛳|スキー:sukii:skiing ⛷️|' +
+    'バスケットボール:basukettobooru:basketball 🏀|バレーボール:bareebooru:volleyball 🏐|ボクシング:bokushingu:boxing 🥊|' +
+    'ダンス:dansu:dance 💃|ピアノ:piano:piano 🎹|ギター:gitaa:guitar 🎸|カラオケ:karaoke:karaoke 🎤|アニメ:anime:anime|' +
+    'マンガ:manga:manga 📚|ドラマ:dorama:TV drama|パーティー:paatii:party 🎉|ジョギング:jogingu:jogging 🏃'],
+  ['stuff', 'Things', '👕',
+    'シャツ:shatsu:shirt 👕|スカート:sukaato:skirt|ズボン:zubon:trousers 👖|ネクタイ:nekutai:necktie 👔|ジャケット:jaketto:jacket 🧥|' +
+    'コート:kooto:coat|バッグ:baggu:bag 👜|ペン:pen:pen 🖊️|ノート:nooto:notebook 📓|テーブル:teeburu:table|ベッド:beddo:bed 🛏️|' +
+    'ドア:doa:door 🚪|カーテン:kaaten:curtain|ナイフ:naifu:knife 🔪|フォーク:fooku:fork 🍴|スプーン:supuun:spoon 🥄|' +
+    'カップ:kappu:cup|ティッシュ:tisshu:tissue 🧻|タオル:taoru:towel|シャワー:shawaa:shower 🚿'],
+  ['world', 'World', '🌏',
+    'アメリカ:amerika:USA 🇺🇸|イギリス:igirisu:UK 🇬🇧|フランス:furansu:France 🇫🇷|ドイツ:doitsu:Germany 🇩🇪|' +
+    'イタリア:itaria:Italy 🇮🇹|インドネシア:indoneshia:Indonesia 🇮🇩|タイ:tai:Thailand 🇹🇭|ブラジル:burajiru:Brazil 🇧🇷|' +
+    'カナダ:kanada:Canada 🇨🇦|オーストラリア:oosutoraria:Australia 🇦🇺|スペイン:supein:Spain 🇪🇸|メキシコ:mekishiko:Mexico 🇲🇽|' +
+    'ロンドン:rondon:London|パリ:pari:Paris 🗼|ニューヨーク:nyuuyooku:New York 🗽'],
+];
+const WORDS = {};
+const THEMES = [];
+for (const [themeId, name, icon, spec] of WORD_DEFS) {
+  const ids = spec.split('|').map(token => {
+    const [word, romaji, meaning] = token.split(':');
+    WORDS[word] = { id: word, romaji, accept: [romaji], meaning, theme: themeId, chars: [...word] };
+    return word;
+  });
+  THEMES.push({ id: themeId, name, icon, ids });
+}
+const WORD_IDS = Object.keys(WORDS);
+const item = id => KANA[id] || WORDS[id];
+// Small kana are drawn like the big ones, just smaller.
+const SMALL = { ァ: 'ア', ィ: 'イ', ゥ: 'ウ', ェ: 'エ', ォ: 'オ', ッ: 'ツ', ャ: 'ヤ', ュ: 'ユ', ョ: 'ヨ' };
+const SMALL_OF = Object.fromEntries(Object.entries(SMALL).map(([sm, big]) => [big, sm]));
+// How to name a character the draw pad saw: "シ (shi)", "small ツ", "ー (long vowel)".
+const nameOf = ch => KANA[ch] ? `${ch} (${promptText(KANA[ch])})` : SMALL[ch] ? `small ${SMALL[ch]}` : ch === 'ー' ? 'ー (long vowel)' : ch;
+
 const ALL_ACCEPT = [...new Set(ALL_IDS.flatMap(id => KANA[id].accept))];
 const ROMAJI_TO_ID = {};
 for (const id of ALL_IDS) for (const r of KANA[id].accept) if (!(r in ROMAJI_TO_ID)) ROMAJI_TO_ID[r] = id;
@@ -820,7 +945,7 @@ const LINES = {
 /* ================= storage ================= */
 
 const STORE_KEY = 'katakata:v1';
-const DEFAULTS = { mode: 'tap', dir: 'fwd', count: 20, rows: ['a', 'k'], sound: true, vibrate: true };
+const DEFAULTS = { practice: 'kana', mode: 'tap', dir: 'fwd', count: 20, rows: ['a', 'k'], themes: ['food', 'drinks'], sound: true, vibrate: true };
 const store = loadStore();
 
 function loadStore() {
@@ -828,7 +953,9 @@ function loadStore() {
   try { data = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { data = null; }
   const saved = data && typeof data.settings === 'object' ? data.settings : {};
   const s = Object.assign({}, DEFAULTS, saved);
+  if (!['kana', 'words'].includes(s.practice)) s.practice = DEFAULTS.practice;
   if (!['tap', 'type', 'draw'].includes(s.mode)) s.mode = DEFAULTS.mode;
+  s.themes = Array.isArray(s.themes) ? s.themes.filter(id => THEMES.some(t => t.id === id)) : DEFAULTS.themes.slice();
   if (!['fwd', 'rev', 'mix'].includes(s.dir)) s.dir = DEFAULTS.dir;
   if (![10, 20, 30].includes(s.count)) s.count = DEFAULTS.count;
   s.rows = Array.isArray(s.rows) ? s.rows.filter(id => ROWS.some(r => r.id === id)) : DEFAULTS.rows.slice();
@@ -836,7 +963,7 @@ function loadStore() {
   s.vibrate = s.vibrate !== false;
   const stats = {};
   const savedStats = data && data.stats && typeof data.stats === 'object' ? data.stats : {};
-  for (const id of ALL_IDS) {
+  for (const id of [...ALL_IDS, ...WORD_IDS]) {
     const v = savedStats[id];
     if (v && typeof v === 'object') {
       stats[id] = {
@@ -895,7 +1022,7 @@ function makeRecognizer(makeCanvas, fontFamily) {
   const BASE_STROKES = {
     ア: 2, イ: 2, ウ: 3, エ: 3, オ: 3, カ: 2, キ: 3, ク: 2, ケ: 3, コ: 2, サ: 3, シ: 3, ス: 2, セ: 2, ソ: 2,
     タ: 3, チ: 3, ツ: 3, テ: 3, ト: 2, ナ: 2, ニ: 2, ヌ: 2, ネ: 4, ノ: 1, ハ: 2, ヒ: 2, フ: 1, ヘ: 1, ホ: 4,
-    マ: 2, ミ: 3, ム: 2, メ: 2, モ: 3, ヤ: 2, ユ: 2, ヨ: 3, ラ: 2, リ: 2, ル: 2, レ: 1, ロ: 3, ワ: 2, ヲ: 3, ン: 2,
+    マ: 2, ミ: 3, ム: 2, メ: 2, モ: 3, ヤ: 2, ユ: 2, ヨ: 3, ラ: 2, リ: 2, ル: 2, レ: 1, ロ: 3, ワ: 2, ヲ: 3, ン: 2, ー: 1,
   };
   const BASES = Object.keys(BASE_STROKES);
   const shift = (ch, n) => String.fromCodePoint(ch.codePointAt(0) + n);
@@ -1286,7 +1413,9 @@ window.addEventListener('popstate', () => {
 
 /* ================= home ================= */
 
-const selectedPool = () => ROWS.filter(r => store.settings.rows.includes(r.id)).flatMap(r => r.ids);
+const selectedPool = () => store.settings.practice === 'words'
+  ? THEMES.filter(t => store.settings.themes.includes(t.id)).flatMap(t => t.ids)
+  : ROWS.filter(r => store.settings.rows.includes(r.id)).flatMap(r => r.ids);
 
 function renderHome() {
   const s = store.settings;
@@ -1295,8 +1424,14 @@ function renderHome() {
     const val = btn.dataset.set === 'dir' && s.mode === 'draw' ? 'rev' : String(s[btn.dataset.set]);
     btn.setAttribute('aria-pressed', String(val === btn.dataset.val));
   });
+  const words = s.practice === 'words';
+  $('#fieldMode').hidden = words;
+  $('#fieldDir').hidden = words;
+  $('#rowsPanel').hidden = words;
+  $('#themesPanel').hidden = !words;
   const hint = $('#modeHint');
-  if (s.mode === 'draw') hint.innerHTML = 'Draw mode: you see the sound, like “ji”, and draw the katakana.';
+  if (words) hint.innerHTML = 'Word mode: you see “piza · pizza 🍕” and draw <span lang="ja">ピザ</span>, one box per katakana. Draw small <span lang="ja">ッャュョ</span> small!';
+  else if (s.mode === 'draw') hint.innerHTML = 'Draw mode: you see the sound, like “ji”, and draw the katakana.';
   else if (s.mode === 'type' && s.dir !== 'fwd') hint.innerHTML = 'Heads up: ka → <span lang="ja">カ</span> cards are always tap-to-answer.';
   else hint.innerHTML = '';
   hint.hidden = !hint.innerHTML;
@@ -1319,12 +1454,22 @@ function renderHome() {
   const mastered = ALL_IDS.filter(id => mastery(id) === 5).length;
   $('#summary').innerHTML = `<b>${mastered}</b> mastered · <b>${seen}</b>/${ALL_IDS.length} seen`;
 
+  $('#themes').innerHTML = THEMES.map(t => {
+    const on = s.themes.includes(t.id);
+    return `<button type="button" class="theme" data-theme="${t.id}" aria-pressed="${on}">` +
+      `<span class="t-name">${t.icon} ${t.name}</span><span class="t-sub">${t.ids.length} words</span>` +
+      `<span class="t-eg" lang="ja">${t.ids.slice(0, 3).join('・')}</span></button>`;
+  }).join('');
+  const wSeen = WORD_IDS.filter(id => mastery(id) >= 0).length;
+  const wMastered = WORD_IDS.filter(id => mastery(id) === 5).length;
+  $('#wordSummary').innerHTML = `<b>${wMastered}</b> mastered · <b>${wSeen}</b>/${WORD_IDS.length} seen`;
+
   const n = selectedPool().length;
   const start = $('#startBtn');
   start.disabled = n === 0;
   start.innerHTML = n
-    ? `<span lang="ja">スタート!</span><small>${s.count} cards · ${n} kana</small>`
-    : `Pick a row first ↑`;
+    ? `<span lang="ja">スタート!</span><small>${s.count} cards · ${n} ${words ? 'words' : 'kana'}</small>`
+    : words ? `Pick a theme first ↑` : `Pick a row first ↑`;
 }
 
 document.addEventListener('click', e => {
@@ -1333,7 +1478,7 @@ document.addEventListener('click', e => {
     const key = setBtn.dataset.set;
     store.settings[key] = key === 'count' ? Number(setBtn.dataset.val) : setBtn.dataset.val;
     saveStore();
-    if (store.settings.mode === 'draw') warmRecognizer();
+    if (store.settings.mode === 'draw' || store.settings.practice === 'words') warmRecognizer();
     renderHome();
     Sound.play('tap');
     return;
@@ -1351,6 +1496,21 @@ document.addEventListener('click', e => {
       const again = document.querySelector(`[data-row="${id}"]`);
       if (again) again.focus({ preventScroll: true });
     }
+    Sound.play('tap');
+    return;
+  }
+  const theme = e.target.closest('[data-theme]');
+  const tquick = e.target.closest('[data-tquick]');
+  if (theme || tquick) {
+    if (theme) {
+      const on = new Set(store.settings.themes);
+      if (on.has(theme.dataset.theme)) on.delete(theme.dataset.theme); else on.add(theme.dataset.theme);
+      store.settings.themes = THEMES.map(t => t.id).filter(id => on.has(id));
+    } else {
+      store.settings.themes = tquick.dataset.tquick === 'all' ? THEMES.map(t => t.id) : [];
+    }
+    saveStore();
+    renderHome();
     Sound.play('tap');
     return;
   }
@@ -1374,7 +1534,7 @@ $('#startBtn').addEventListener('click', () => {
   const pool = selectedPool();
   if (!pool.length) return;
   if (store.settings.sound) Sound.ensure();
-  if (store.settings.mode === 'draw') warmRecognizer();
+  if (store.settings.mode === 'draw' || store.settings.practice === 'words') warmRecognizer();
   history.pushState({ screen: 'quiz' }, '');
   startQuiz(pool, store.settings.count, pool);
 });
@@ -1464,10 +1624,14 @@ function nextCard() {
   q.recent.push(id);
   if (q.recent.length > 6) q.recent.shift();
   const s = store.settings;
-  const drawing = s.mode === 'draw';
+  const word = !!WORDS[id];
+  const drawing = word || s.mode === 'draw';
   const dir = drawing ? 'rev' : s.dir === 'mix' ? (Math.random() < 0.5 ? 'fwd' : 'rev') : s.dir;
-  const typing = dir === 'fwd' && s.mode === 'type';
-  q.card = { id, dir, typing, drawing, options: typing || drawing ? null : buildOptions(id, q.distractorPool) };
+  const typing = !drawing && dir === 'fwd' && s.mode === 'type';
+  q.card = {
+    id, dir, typing, drawing, word, chars: word ? WORDS[id].chars : null,
+    options: typing || drawing ? null : buildOptions(id, q.distractorPool),
+  };
   q.phase = 'ask';
   renderCard();
 }
@@ -1479,7 +1643,7 @@ function setProgress(q) {
 }
 
 function renderCard() {
-  const q = quiz, c = q.card, k = KANA[c.id];
+  const q = quiz, c = q.card, k = item(c.id);
   $('#count').textContent = `${Math.min(q.i + 1, q.count)}/${q.count}`;
   setProgress(q);
   const card = $('#card');
@@ -1487,10 +1651,16 @@ function renderCard() {
   restartAnim(card, 'deal');
   $('#cardHint').textContent = c.drawing ? 'Draw the katakana for…' : c.dir === 'fwd' ? 'What sound is this?' : 'Find the katakana for…';
   screens.quiz.classList.toggle('drawing', c.drawing);
+  screens.quiz.classList.toggle('wording', c.word);
+  const sub = $('#promptSub');
+  sub.hidden = !c.word;
+  sub.textContent = c.word ? k.meaning : '';
   const prompt = $('#prompt');
   prompt.className = 'prompt ' + (c.dir === 'fwd' ? 'is-kana' : 'is-romaji');
   prompt.lang = c.dir === 'fwd' ? 'ja' : 'en';
   prompt.textContent = c.dir === 'fwd' ? c.id : promptText(k);
+  // Long romaji like "basukettobooru" shrinks to stay on one line.
+  prompt.style.fontSize = c.word ? `min(${Math.floor(600 / Math.max(7, k.romaji.length))}px, 13vw, 7dvh)` : '';
   $('#reveal').innerHTML = '';
   setMood(screens.quiz, 'idle');
   $('#nextBtn').hidden = true;
@@ -1536,7 +1706,7 @@ function answer(correct, info = {}) {
   const q = quiz;
   if (!q || q.phase !== 'ask') return;
   q.phase = 'feedback';
-  const c = q.card, k = KANA[c.id];
+  const c = q.card, k = item(c.id);
   q.undo = c.drawing ? snapshot(q) : null;
 
   const st = store.stats[c.id] || (store.stats[c.id] = { seen: 0, right: 0, wrong: 0, box: 0, last: 0 });
@@ -1550,7 +1720,9 @@ function answer(correct, info = {}) {
   q.i++;
   setProgress(q);
 
-  const main = c.dir === 'fwd'
+  const main = c.word
+    ? `<span lang="ja">${c.id}</span>`
+    : c.dir === 'fwd'
     ? `<span lang="ja">${c.id}</span> = ${k.romaji}`
     : `${promptText(k)} = <span lang="ja">${c.id}</span>`;
   const alt = k.accept.length > 1 && !(c.dir === 'rev' && k.label) ? ` <small>(also ${k.accept.slice(1).join(', ')})</small>` : '';
@@ -1562,10 +1734,12 @@ function answer(correct, info = {}) {
     const tid = kanaForInput(info.typed);
     oops = `<span class="oops">you typed “${esc(info.typed)}”${tid ? ` = <span lang="ja">${tid}</span>` : ''}</span>`;
   } else if (!correct && info.drawnId) {
-    const p = KANA[info.drawnId];
-    oops = `<span class="oops">looks like <span lang="ja">${p.id}</span> (${promptText(p)}) to me</span>`;
+    oops = `<span class="oops">looks like <span lang="ja">${esc(nameOf(info.drawnId))}</span> to me</span>`;
+  } else if (!correct && info.drawnText) {
+    oops = `<span class="oops">looks like <span lang="ja">${esc(info.drawnText)}</span> to me` +
+      `${info.sizeNote ? '<br>small kana go small: about half the box' : ''}</span>`;
   }
-  if (c.drawing && !info.overridden && (correct || info.drawnId)) {
+  if (c.drawing && !info.overridden && (correct || info.drawnId || info.drawnText)) {
     oops += correct
       ? '<button type="button" class="fixlink" data-fix="wrong">Not quite? Mark it wrong</button>'
       : '<button type="button" class="fixlink" data-fix="right">I drew it right ✓</button>';
@@ -1611,7 +1785,11 @@ function answer(correct, info = {}) {
     }
   }
   updateCombo(correct);
-  if (c.drawing) { Draw.ghost = c.id; pad.classList.remove('good', 'bad'); pad.classList.add(correct ? 'good' : 'bad'); updateDrawTools(); redraw(); }
+  if (c.drawing) {
+    if (!c.word) Draw.results = [{ ok: correct }];
+    else if (!Draw.results) Draw.results = c.chars.map(() => ({ ok: correct }));
+    showSlot(Draw.at);
+  }
 }
 
 /* -- tap answers -- */
@@ -1707,7 +1885,10 @@ for (const id of ['#checkBtn', '#skipBtn']) $(id).addEventListener('mousedown', 
 
 /* -- drawn answers -- */
 const pad = $('#pad'), padCv = $('#padCanvas');
-const Draw = { strokes: [], cur: null, ghost: null };
+// slots: one list of strokes per box (a single box for a kana card). strokes is the box on
+// the pad right now. results: per-box verdicts once a word is checked.
+const Draw = { slots: [[]], at: 0, strokes: null, cur: null, ghost: null, results: null };
+Draw.strokes = Draw.slots[0];
 let recognizer = null;
 function getRecognizer() {
   if (!recognizer) {
@@ -1722,7 +1903,7 @@ function warmRecognizer() {
   if (warming) return;
   warming = true;
   const fontReady = document.fonts && document.fonts.load
-    ? document.fonts.load('500 96px "M PLUS Rounded 1c"', ALL_IDS.join('')).catch(() => {})
+    ? document.fonts.load('500 96px "M PLUS Rounded 1c"', ALL_IDS.join('') + 'ー').catch(() => {})
     : Promise.resolve();
   const idle = window.requestIdleCallback || (fn => setTimeout(fn, 200));
   fontReady.then(() => idle(() => { try { getRecognizer().build(); } catch (e) { /* built on first Check instead */ } }));
@@ -1730,25 +1911,54 @@ function warmRecognizer() {
 
 const canDraw = () => !!(quiz && quiz.card && quiz.card.drawing && quiz.phase === 'ask');
 const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const dpr = () => Math.min(3, window.devicePixelRatio || 1);
 
 function resetPad() {
-  Draw.strokes = [];
+  const c = quiz.card;
+  Draw.slots = (c.word ? c.chars : [c.id]).map(() => []);
+  Draw.at = 0;
+  Draw.strokes = Draw.slots[0];
   Draw.cur = null;
   Draw.ghost = null;
+  Draw.results = null;
   pad.classList.remove('good', 'bad');
-  $('#drawCheck').textContent = 'Check';
+  $('#slots').innerHTML = '';
   sizePad();
+  renderSlots();
   updateDrawTools();
 }
 function sizePad() {
   const w = padCv.getBoundingClientRect().width;
   if (!w) return;
-  const px = Math.round(w * Math.min(3, window.devicePixelRatio || 1));
+  const px = Math.round(w * dpr());
   if (padCv.width !== px) { padCv.width = px; padCv.height = px; }
   redraw();
 }
-window.addEventListener('resize', () => { if (quiz && quiz.card && quiz.card.drawing) sizePad(); });
+window.addEventListener('resize', () => { if (quiz && quiz.card && quiz.card.drawing) { sizePad(); renderSlots(); } });
 
+function paintStrokes(ctx, strokes, W, width) {
+  ctx.strokeStyle = ctx.fillStyle = cssVar('--ink');
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const s of strokes) {
+    if (s.length === 1) {
+      ctx.beginPath();
+      ctx.arc(s[0].x * W, s[0].y * W, width / 2, 0, Math.PI * 2);
+      ctx.fill();
+      continue;
+    }
+    ctx.beginPath();
+    ctx.moveTo(s[0].x * W, s[0].y * W);
+    for (let i = 1; i < s.length - 1; i++) {
+      const mx = (s[i].x + s[i + 1].x) / 2, my = (s[i].y + s[i + 1].y) / 2;
+      ctx.quadraticCurveTo(s[i].x * W, s[i].y * W, mx * W, my * W);
+    }
+    const last = s[s.length - 1];
+    ctx.lineTo(last.x * W, last.y * W);
+    ctx.stroke();
+  }
+}
 function redraw() {
   const ctx = padCv.getContext('2d');
   const W = padCv.width;
@@ -1774,27 +1984,7 @@ function redraw() {
     ctx.fillText(Draw.ghost, W / 2, W * 0.52);
     ctx.restore();
   }
-  ctx.strokeStyle = ctx.fillStyle = cssVar('--ink');
-  ctx.lineWidth = W * 0.045;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  for (const s of Draw.strokes) {
-    if (s.length === 1) {
-      ctx.beginPath();
-      ctx.arc(s[0].x * W, s[0].y * W, ctx.lineWidth / 2, 0, Math.PI * 2);
-      ctx.fill();
-      continue;
-    }
-    ctx.beginPath();
-    ctx.moveTo(s[0].x * W, s[0].y * W);
-    for (let i = 1; i < s.length - 1; i++) {
-      const mx = (s[i].x + s[i + 1].x) / 2, my = (s[i].y + s[i + 1].y) / 2;
-      ctx.quadraticCurveTo(s[i].x * W, s[i].y * W, mx * W, my * W);
-    }
-    const last = s[s.length - 1];
-    ctx.lineTo(last.x * W, last.y * W);
-    ctx.stroke();
-  }
+  paintStrokes(ctx, Draw.strokes, W, W * 0.045);
 }
 let redrawQueued = false;
 function queueRedraw() {
@@ -1802,13 +1992,70 @@ function queueRedraw() {
   redrawQueued = true;
   requestAnimationFrame(() => { redrawQueued = false; redraw(); });
 }
+
+// The row of boxes above the pad, each with a thumbnail of what's drawn in it.
+function renderSlots() {
+  const c = quiz && quiz.card;
+  const box = $('#slots');
+  box.hidden = !(c && c.word);
+  if (box.hidden) return;
+  if (box.childElementCount !== c.chars.length) {
+    box.innerHTML = c.chars.map((_, i) =>
+      `<button type="button" class="slot" data-slot="${i}" aria-label="Box ${i + 1} of ${c.chars.length}"><canvas></canvas><span class="s-ans" lang="ja"></span></button>`
+    ).join('');
+  }
+  [...box.children].forEach((el, i) => {
+    const res = Draw.results && Draw.results[i];
+    el.classList.toggle('at', i === Draw.at);
+    el.classList.toggle('good', !!res && res.ok);
+    el.classList.toggle('bad', !!res && !res.ok);
+    el.querySelector('.s-ans').textContent = res ? c.chars[i] : '';
+    const cv = el.querySelector('canvas');
+    const w = Math.round(cv.getBoundingClientRect().width * dpr());
+    if (!w) return;
+    if (cv.width !== w) { cv.width = w; cv.height = w; }
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, w, w);
+    paintStrokes(ctx, Draw.slots[i], w, Math.max(1.5, w * 0.07));
+  });
+  box.classList.toggle('done', !!Draw.results);
+}
+// Put box i on the pad. After checking, that box shows its answer and verdict.
+function showSlot(i) {
+  const c = quiz.card;
+  Draw.at = i;
+  Draw.strokes = Draw.slots[i];
+  Draw.cur = null;
+  pad.classList.remove('good', 'bad');
+  if (quiz.phase === 'feedback') {
+    Draw.ghost = c.word ? c.chars[i] : c.id;
+    const res = Draw.results && Draw.results[i];
+    pad.classList.add(res ? (res.ok ? 'good' : 'bad') : 'bad');
+  }
+  redraw();
+  renderSlots();
+  updateDrawTools();
+}
+$('#slots').addEventListener('click', e => {
+  const el = e.target.closest('[data-slot]');
+  if (!el || !quiz || !quiz.card || !quiz.card.word || quiz.phase === 'done') return;
+  showSlot(Number(el.dataset.slot));
+});
+
 function updateDrawTools() {
+  const c = quiz && quiz.card;
   const empty = !Draw.strokes.length;
   const asking = canDraw();
-  $('#padEmpty').hidden = !(empty && asking);
+  const pe = $('#padEmpty');
+  pe.hidden = !(empty && asking);
+  pe.textContent = c && c.word ? `box ${Draw.at + 1} of ${c.chars.length} ✍️` : 'draw here ✍️';
   $('#drawUndo').disabled = empty || !asking;
   $('#drawClear').disabled = empty || !asking;
   $('#drawSkip').hidden = !asking;
+  const btn = $('#drawCheck');
+  if (!asking) btn.textContent = 'Next →';
+  else if (c && c.word && Draw.slots.some((s, i) => !s.length && i !== Draw.at)) btn.textContent = 'Next box →';
+  else btn.textContent = 'Check';
 }
 
 // Points are stored as 0…1 of the pad's width, so they survive a resize.
@@ -1840,6 +2087,7 @@ function endStroke(e) {
   if (!Draw.cur || e.pointerId !== Draw.cur.id) return;
   Draw.cur = null;
   queueRedraw();
+  renderSlots();
 }
 padCv.addEventListener('pointerup', endStroke);
 padCv.addEventListener('pointercancel', endStroke);
@@ -1850,29 +2098,63 @@ function undoStroke() {
   Draw.cur = null;
   updateDrawTools();
   redraw();
+  renderSlots();
 }
 $('#drawUndo').addEventListener('click', undoStroke);
 $('#drawClear').addEventListener('click', () => {
   if (!canDraw()) return;
-  Draw.strokes = [];
+  Draw.strokes.length = 0;
   Draw.cur = null;
   updateDrawTools();
   redraw();
+  renderSlots();
 });
-$('#drawSkip').addEventListener('click', () => { if (canDraw()) answer(false, {}); });
+$('#drawSkip').addEventListener('click', () => {
+  if (!canDraw()) return;
+  if (quiz.card.word) Draw.results = quiz.card.chars.map(() => ({ ok: false }));
+  answer(false, {});
+});
+
+// Judge one drawn character. Small kana must be drawn noticeably smaller than big ones.
+function judgeChar(target, strokes, sizeMatters) {
+  const ranked = getRecognizer().rank(strokes);
+  const big = SMALL[target] || target;
+  // A near-tie with the right answer counts: the drawing could be either.
+  const shapeOk = ranked[0].id === big || (ranked[1] && ranked[1].id === big && ranked[1].score - ranked[0].score < 0.4);
+  const shape = shapeOk ? big : ranked[0].id;
+  const pts = strokes.flat();
+  const span = Math.max(Math.max(...pts.map(p => p.x)) - Math.min(...pts.map(p => p.x)),
+    Math.max(...pts.map(p => p.y)) - Math.min(...pts.map(p => p.y)));
+  const seen = SMALL_OF[shape] && span < 0.5 ? SMALL_OF[shape] : shape;
+  let ok = shapeOk;
+  if (!sizeMatters) return { ok, seen: shape };
+  const tooBig = SMALL[target] && span > 0.62;                    // ッ drawn as big as ツ
+  const tooSmall = !SMALL[target] && SMALL_OF[target] && span < 0.4;  // ツ drawn as small as ッ
+  if (shapeOk && (tooBig || tooSmall)) return { ok: false, seen: tooBig ? big : SMALL_OF[target], size: true };
+  return { ok, seen };
+}
 
 function checkDrawing() {
   const q = quiz;
   if (!q || !q.card || !q.card.drawing) return;
   if (q.phase === 'feedback') { nextCard(); return; }
   if (q.phase !== 'ask') return;
-  const strokes = Draw.strokes.filter(s => s.length);
-  if (!strokes.length) { restartAnim(pad, 'nudge'); return; }
-  const ranked = getRecognizer().rank(strokes);
-  const id = q.card.id;
-  // A near-tie with the right answer counts: the drawing could be either.
-  const ok = ranked[0].id === id || (ranked[1] && ranked[1].id === id && ranked[1].score - ranked[0].score < 0.4);
-  answer(ok, { drawnId: ok ? id : ranked[0].id });
+  const c = q.card;
+  if (!Draw.strokes.length) { restartAnim(pad, 'nudge'); return; }
+  if (!c.word) {
+    const r = judgeChar(c.id, Draw.strokes, false);
+    answer(r.ok, { drawnId: r.ok ? c.id : r.seen });
+    return;
+  }
+  // Words: move on to the next empty box until every box has something in it.
+  const empty = Draw.slots.findIndex((s, i) => !s.length && i > Draw.at);
+  const anyEmpty = empty >= 0 ? empty : Draw.slots.findIndex(s => !s.length);
+  if (anyEmpty >= 0) { showSlot(anyEmpty); return; }
+  Draw.results = c.chars.map((ch, i) => judgeChar(ch, Draw.slots[i], true));
+  const ok = Draw.results.every(r => r.ok);
+  const firstBad = Draw.results.findIndex(r => !r.ok);
+  Draw.at = Math.max(0, firstBad);
+  answer(ok, { drawnText: Draw.results.map((r, i) => (r.ok ? c.chars[i] : r.seen)).join(''), sizeNote: Draw.results.some(r => r.size) });
 }
 $('#drawCheck').addEventListener('click', checkDrawing);
 
@@ -1889,12 +2171,14 @@ $('#reveal').addEventListener('click', e => {
   const q = quiz;
   if (!btn || !q || q.phase !== 'feedback' || !q.undo) return;
   const u = q.undo;
+  const right = btn.dataset.fix === 'right';
   clearTimeout(q.timer);
   if (u.stat) store.stats[u.id] = u.stat; else delete store.stats[u.id];
   Object.assign(q, { combo: u.combo, best: u.best, retry: u.retry, i: u.i });
   q.log.length = u.logLen;
   q.phase = 'ask';
-  answer(btn.dataset.fix === 'right', { overridden: true });
+  if (q.card.word && right && Draw.results) Draw.results = Draw.results.map(() => ({ ok: true }));
+  answer(right, { overridden: true });
 });
 
 $('#quitBtn').addEventListener('click', goHome);
@@ -1921,7 +2205,7 @@ function finishQuiz() {
   $('#missedPanel').hidden = !missed.length;
   $('#perfectNote').hidden = missed.length > 0;
   $('#missedList').innerHTML = missed.map(id =>
-    `<span class="mchip"><b lang="ja">${id}</b><small>${KANA[id].romaji}</small></span>`).join('');
+    `<span class="mchip${WORDS[id] ? ' is-word' : ''}"><b lang="ja">${id}</b><small>${item(id).romaji}</small></span>`).join('');
   const practice = $('#practiceBtn');
   practice.hidden = !missed.length;
   practice.textContent = `Practice my ${missed.length} mistake${missed.length === 1 ? '' : 's'}`;
@@ -2039,7 +2323,7 @@ if (history.state && history.state.screen) {
   if (history.length > 1) history.back();
 }
 showHome();
-if (store.settings.mode === 'draw') warmRecognizer();
+if (store.settings.mode === 'draw' || store.settings.practice === 'words') warmRecognizer();
 })();
 </script>
 </body>
