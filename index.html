@@ -131,6 +131,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sky); outli
   white-space: nowrap;
 }
 .seg button[aria-pressed="true"] { background: var(--sun); color: var(--on-color); }
+.seg button:disabled { opacity: .4; cursor: not-allowed; }
 .seg button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shade); }
 .hint { margin: 10px 0 0; font-size: 13px; font-weight: 700; color: var(--ink-soft); }
 
@@ -392,6 +393,45 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sky); outli
 #skipBtn { min-width: 52px; }
 #nextBtn { order: -1; margin: 0 0 12px; }
 
+/* draw pad */
+.drawbox { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.pad {
+  position: relative;
+  width: min(100%, 340px, 42dvh);
+  aspect-ratio: 1 / 1;
+  border: 3px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: 0 5px 0 var(--shade);
+  overflow: hidden;
+  transition: background-color .2s;
+}
+.pad canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.pad.good { background: var(--good-soft); }
+.pad.bad { background: var(--bad-soft); }
+.pad.nudge { animation: shake .3s ease; }
+.pad-empty {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  pointer-events: none;
+  font-size: 15px; font-weight: 800; color: var(--ink-soft); opacity: .75;
+}
+.drawtools { display: flex; gap: 8px; width: min(100%, 340px); }
+.drawtools .btn { padding: 10px 14px; border-radius: 18px; }
+#drawCheck { flex: 1; }
+.fixlink {
+  border: 0; background: none;
+  padding: 4px 6px; margin-top: 2px;
+  font-size: 13px; font-weight: 800; color: var(--ink-soft);
+  text-decoration: underline; text-underline-offset: 3px;
+}
+#quiz.drawing .stage { flex: 0 1 auto; gap: 10px; padding-top: 16px; }
+#quiz.drawing .card { padding: 12px 14px 8px; }
+#quiz.drawing .prompt.is-romaji { font-size: clamp(36px, min(13vw, 7dvh), 60px); line-height: 1.25; }
+#quiz.drawing .reveal { min-height: 40px; }
+#quiz.drawing .answers { flex: 1; justify-content: center; }
+@media (max-height: 780px) { #quiz.drawing .qhero { display: none; } }
+
 @media (max-height: 640px) {
   .qhero { display: none; }
   .stage { gap: 8px; padding-top: 16px; }
@@ -528,11 +568,12 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
         <div class="seg" role="group" aria-label="Answer by">
           <button type="button" data-set="mode" data-val="tap">👆 Tap</button>
           <button type="button" data-set="mode" data-val="type">⌨️ Type</button>
+          <button type="button" data-set="mode" data-val="draw">✍️ Draw</button>
         </div>
       </div>
       <div class="field">
         <p class="label">Quiz me on</p>
-        <div class="seg" role="group" aria-label="Quiz direction">
+        <div class="seg" role="group" aria-label="Quiz direction" id="dirSeg">
           <button type="button" data-set="dir" data-val="fwd"><span lang="ja">カ</span> → ka</button>
           <button type="button" data-set="dir" data-val="rev">ka → <span lang="ja">カ</span></button>
           <button type="button" data-set="dir" data-val="mix">🔀 Mix</button>
@@ -546,7 +587,7 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
           <button type="button" data-set="count" data-val="30">30</button>
         </div>
       </div>
-      <p class="hint" id="modeHint" hidden>Heads up: ka → <span lang="ja">カ</span> cards are always tap-to-answer.</p>
+      <p class="hint" id="modeHint" hidden></p>
     </div>
 
     <div class="panel">
@@ -606,6 +647,18 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
         <button type="submit" class="btn btn-sky" id="checkBtn">Check</button>
         <button type="button" class="btn" id="skipBtn" aria-label="I don't know, show me">?</button>
       </form>
+      <div class="drawbox" id="drawBox" hidden>
+        <div class="pad" id="pad">
+          <canvas id="padCanvas" aria-label="Drawing pad: draw the katakana here"></canvas>
+          <span class="pad-empty" id="padEmpty">draw here ✍️</span>
+        </div>
+        <div class="drawtools">
+          <button type="button" class="btn" id="drawUndo" aria-label="Undo last stroke">↶</button>
+          <button type="button" class="btn" id="drawClear" aria-label="Clear drawing">✕</button>
+          <button type="button" class="btn" id="drawSkip" aria-label="I don't know, show me">?</button>
+          <button type="button" class="btn btn-sky" id="drawCheck">Check</button>
+        </div>
+      </div>
       <button type="button" id="nextBtn" class="btn btn-big btn-sky" hidden>Next →</button>
     </div>
   </section>
@@ -775,7 +828,7 @@ function loadStore() {
   try { data = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { data = null; }
   const saved = data && typeof data.settings === 'object' ? data.settings : {};
   const s = Object.assign({}, DEFAULTS, saved);
-  if (!['tap', 'type'].includes(s.mode)) s.mode = DEFAULTS.mode;
+  if (!['tap', 'type', 'draw'].includes(s.mode)) s.mode = DEFAULTS.mode;
   if (!['fwd', 'rev', 'mix'].includes(s.dir)) s.dir = DEFAULTS.dir;
   if (![10, 20, 30].includes(s.count)) s.count = DEFAULTS.count;
   s.rows = Array.isArray(s.rows) ? s.rows.filter(id => ROWS.some(r => r.id === id)) : DEFAULTS.rows.slice();
@@ -819,6 +872,257 @@ function restartAnim(el, cls) {
   el.classList.remove(cls);
   void el.getBoundingClientRect();
   el.classList.add(cls);
+}
+
+/* ================= handwriting check ================= */
+// Offline recognizer for drawn katakana, no model or server needed. Each plain kana is
+// rendered in the page's font and thinned to a 1px skeleton. A drawing is compared with
+// every skeleton two ways: how near the lines are to each other (both directions, and
+// whether they point the same way), and a blurred map of where lines of each direction are.
+// ゛ and ゜ are written last, so they're checked separately: the last 1 or 2 strokes are tried
+// as the marks, and must be small and sit at the top right. Stroke count and the direction
+// of シツソン's long stroke break near-ties.
+function makeRecognizer(makeCanvas, fontFamily) {
+  const G = 48;              // comparison grid
+  const RENDER = 96;         // glyph render size, px
+  const CAP = 7;             // a far-away point costs at most this much
+  const ANGLE_W = 3;         // cost of a line pointing the wrong way, in grid cells
+  const FEAT_W = 12;         // weight of the direction-map distance
+  const STROKE_W = 0.35;     // cost per stroke more or fewer than the kana has
+  const DIR_W = 0.9;         // cost when シツソン's long stroke goes the wrong way
+  const MARK_W = 6;          // cost scale for marks in the wrong place or of the wrong shape
+
+  const BASE_STROKES = {
+    ア: 2, イ: 2, ウ: 3, エ: 3, オ: 3, カ: 2, キ: 3, ク: 2, ケ: 3, コ: 2, サ: 3, シ: 3, ス: 2, セ: 2, ソ: 2,
+    タ: 3, チ: 3, ツ: 3, テ: 3, ト: 2, ナ: 2, ニ: 2, ヌ: 2, ネ: 4, ノ: 1, ハ: 2, ヒ: 2, フ: 1, ヘ: 1, ホ: 4,
+    マ: 2, ミ: 3, ム: 2, メ: 2, モ: 3, ヤ: 2, ユ: 2, ヨ: 3, ラ: 2, リ: 2, ル: 2, レ: 1, ロ: 3, ワ: 2, ヲ: 3, ン: 2,
+  };
+  const BASES = Object.keys(BASE_STROKES);
+  const shift = (ch, n) => String.fromCodePoint(ch.codePointAt(0) + n);
+  // Every kana as [base, mark]: '' plain, 'd' ゛, 'h' ゜.
+  const KINDS = BASES.map(b => [b, b, '']);
+  for (const b of 'カキクケコサシスセソタチツテトハヒフヘホ') KINDS.push([shift(b, 1), b, 'd']);
+  for (const b of 'ハヒフヘホ') KINDS.push([shift(b, 2), b, 'h']);
+  const RISERS = new Set('シン'), FALLERS = new Set('ツソ');
+
+  /* -- geometry -- */
+
+  // Center points on their center of mass and scale by their spread. Sturdier than fitting
+  // the bounding box, which one stray hook or tail can throw off.
+  function fit(pts) {
+    let mx = 0, my = 0;
+    for (const p of pts) { mx += p.x; my += p.y; }
+    mx /= pts.length; my /= pts.length;
+    let vx = 0, vy = 0;
+    for (const p of pts) { vx += (p.x - mx) ** 2; vy += (p.y - my) ** 2; }
+    const sd = Math.sqrt(Math.max(vx, vy) / pts.length) || 1;
+    const s = (G - 9) / (sd * 4);
+    return pts.map(p => ({ x: (p.x - mx) * s + (G - 1) / 2, y: (p.y - my) * s + (G - 1) / 2, a: p.a }));
+  }
+  const thinOut = (pts, max) => pts.length <= max ? pts : pts.filter((_, i) => i % Math.ceil(pts.length / max) === 0);
+  const pathLen = s => s.reduce((sum, p, i) => i ? sum + Math.hypot(p.x - s[i - 1].x, p.y - s[i - 1].y) : 0, 0);
+  function bbox(pts) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of pts) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+    return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0, span: Math.max(x1 - x0, y1 - y0, 1e-6) };
+  }
+
+  /* -- comparing two point sets -- */
+
+  // Distance from every grid cell to the nearest point, plus which point that is.
+  function field(pts) {
+    const dist = new Float32Array(G * G), near = new Int32Array(G * G);
+    for (let gy = 0; gy < G; gy++) for (let gx = 0; gx < G; gx++) {
+      let best = Infinity, bi = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const dx = pts[i].x - gx, dy = pts[i].y - gy, d = dx * dx + dy * dy;
+        if (d < best) { best = d; bi = i; }
+      }
+      dist[gy * G + gx] = Math.min(CAP, Math.sqrt(best));
+      near[gy * G + gx] = bi;
+    }
+    return { pts, dist, near };
+  }
+  // Undirected angle mismatch, 0 (parallel) … 1 (perpendicular). NaN means "a dot".
+  const angleCost = (a, b) => (Number.isNaN(a) || Number.isNaN(b)) ? 0.3 : Math.abs(Math.sin(a - b));
+  function oneWay(from, to) {
+    let sum = 0;
+    for (const p of from.pts) {
+      const gx = Math.max(0, Math.min(G - 1, Math.round(p.x))), gy = Math.max(0, Math.min(G - 1, Math.round(p.y)));
+      const cell = gy * G + gx;
+      sum += to.dist[cell] + ANGLE_W * angleCost(p.a, to.pts[to.near[cell]].a);
+    }
+    return sum / from.pts.length;
+  }
+  // Where lines of each of 4 directions are, blurred and pooled into an 8x8 map.
+  const B = 8, CELL = G / B;
+  function features(pts) {
+    const v = new Float32Array(4 * B * B);
+    for (const p of pts) {
+      const w = [0.25, 0.25, 0.25, 0.25];
+      if (!Number.isNaN(p.a)) {
+        const a = ((p.a % Math.PI) + Math.PI) % Math.PI;
+        const f = a / (Math.PI / 4), i0 = Math.floor(f) % 4, t = f - Math.floor(f);
+        w.fill(0); w[i0] = 1 - t; w[(i0 + 1) % 4] = t;
+      }
+      const cx = p.x / CELL - 0.5, cy = p.y / CELL - 0.5;
+      for (let by = Math.max(0, Math.floor(cy - 2)); by <= Math.min(B - 1, Math.ceil(cy + 2)); by++)
+        for (let bx = Math.max(0, Math.floor(cx - 2)); bx <= Math.min(B - 1, Math.ceil(cx + 2)); bx++) {
+          const g = Math.exp(-((bx - cx) ** 2 + (by - cy) ** 2) / 1.28);
+          for (let d = 0; d < 4; d++) v[(d * B + by) * B + bx] += g * w[d];
+        }
+    }
+    let n = 0;
+    for (let i = 0; i < v.length; i++) { v[i] = Math.sqrt(v[i]); n += v[i] * v[i]; }
+    n = Math.sqrt(n) || 1;
+    for (let i = 0; i < v.length; i++) v[i] /= n;
+    return v;
+  }
+  const fdist = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - b[i]) ** 2; return Math.sqrt(s); };
+  const shapeScore = (d, t) => oneWay(d.f, t.f) + oneWay(t.f, d.f) + FEAT_W * fdist(d.v, t.v);
+
+  /* -- templates from the font -- */
+
+  // Zhang–Suen thinning of a binary image (1 = ink), in place.
+  function thin(img, w, h) {
+    const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? 0 : img[y * w + x];
+    const kill = [];
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (let step = 0; step < 2; step++) {
+        kill.length = 0;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          if (!img[y * w + x]) continue;
+          const p = [at(x, y - 1), at(x + 1, y - 1), at(x + 1, y), at(x + 1, y + 1), at(x, y + 1), at(x - 1, y + 1), at(x - 1, y), at(x - 1, y - 1)];
+          const b = p[0] + p[1] + p[2] + p[3] + p[4] + p[5] + p[6] + p[7];
+          if (b < 2 || b > 6) continue;
+          let a = 0;
+          for (let i = 0; i < 8; i++) if (!p[i] && p[(i + 1) % 8]) a++;
+          if (a !== 1) continue;
+          if (step === 0 ? (p[0] * p[2] * p[4] || p[2] * p[4] * p[6]) : (p[0] * p[2] * p[6] || p[0] * p[4] * p[6])) continue;
+          kill.push(y * w + x);
+        }
+        for (const i of kill) img[i] = 0;
+        if (kill.length) changed = true;
+      }
+    }
+  }
+  // Skeleton pixels of a glyph (unscaled, in px), each with the direction of its line.
+  function skeleton(ch, font = fontFamily) {
+    const size = RENDER + 32;
+    const cv = makeCanvas(size, size);
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#000';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `500 ${RENDER}px ${font}`;
+    ctx.fillText(ch, size / 2, size / 2);
+    const data = ctx.getImageData(0, 0, size, size).data;
+    const img = new Uint8Array(size * size);
+    for (let i = 0; i < img.length; i++) img[i] = data[i * 4 + 3] > 110 ? 1 : 0;
+    thin(img, size, size);
+    const raw = [];
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (img[y * size + x]) raw.push({ x, y });
+    return raw.map(p => {
+      let sxx = 0, syy = 0, sxy = 0, n = 0;
+      for (const q of raw) {
+        const dx = q.x - p.x, dy = q.y - p.y;
+        if (dx * dx + dy * dy > 16) continue;
+        sxx += dx * dx; syy += dy * dy; sxy += dx * dy; n++;
+      }
+      return { x: p.x, y: p.y, a: n < 3 ? NaN : 0.5 * Math.atan2(2 * sxy, sxx - syy) };
+    });
+  }
+  const describe = pts => { const p = thinOut(fit(pts), 300); return { f: field(p), v: features(p) }; };
+
+  let templates = null;
+  function build() {
+    if (!templates) templates = Object.fromEntries(BASES.map(b => [b, describe(skeleton(b))]));
+    return templates;
+  }
+
+  /* -- drawings -- */
+
+  // Evenly spaced points along strokes, each with its stroke's local direction.
+  function strokePoints(strokes) {
+    const step = bbox(strokes.flat()).span / 70;
+    const out = [];
+    for (const s of strokes) {
+      if (s.length === 1 || pathLen(s) < step * 2) {
+        const c = s[Math.floor(s.length / 2)];
+        out.push({ x: c.x, y: c.y, a: NaN });
+        continue;
+      }
+      let carry = 0;
+      for (let i = 1; i < s.length; i++) {
+        const p = s[i - 1], q = s[i];
+        const dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy);
+        if (!len) continue;
+        // Direction from a wider window, so finger wobble doesn't count.
+        const pa = s[Math.max(0, i - 3)], pb = s[Math.min(s.length - 1, i + 2)];
+        const a = Math.atan2(pb.y - pa.y, pb.x - pa.x);
+        let t = carry;
+        for (; t <= len; t += step) out.push({ x: p.x + dx * t / len, y: p.y + dy * t / len, a });
+        carry = t - len;
+      }
+    }
+    return out;
+  }
+  // Does the last long stroke go up (シ, ン) or down (ツ, ソ)? null if unclear.
+  function lastStrokeRises(strokes) {
+    const span = bbox(strokes.flat()).span;
+    const long = strokes.filter(s => pathLen(s) > span * 0.4);
+    if (!long.length) return null;
+    const s = long[long.length - 1];
+    const dy = s[s.length - 1].y - s[0].y, dx = s[s.length - 1].x - s[0].x;
+    if (Math.abs(dy) < Math.abs(dx) * 0.2) return null;
+    return dy < 0;
+  }
+  // How unlike ゛ (two small ticks) or ゜ (a small ring) at the top right these strokes are.
+  function markCost(marks, base, kind) {
+    const bb = bbox(base.flat());
+    let cost = 0;
+    for (const m of marks) {
+      const mb = bbox(m);
+      const cx = ((mb.x0 + mb.x1) / 2 - bb.x0) / bb.span, cy = ((mb.y0 + mb.y1) / 2 - bb.y0) / bb.span;
+      const size = mb.span / bb.span;
+      cost += Math.max(0, size - 0.4) * 2 + Math.max(0, 0.55 - cx) + Math.max(0, cy - 0.45);
+      const len = pathLen(m), gap = Math.hypot(m[0].x - m[m.length - 1].x, m[0].y - m[m.length - 1].y);
+      const ring = len > mb.span * 1.8 && gap < len * 0.35;
+      if (kind === 'h' && !ring) cost += 0.6;
+      if (kind === 'd' && ring) cost += 0.6;
+    }
+    return MARK_W * cost / marks.length;
+  }
+
+  // Score every kana for a drawing, best first. strokes: [[{x, y}, …], …] in any units.
+  function rank(strokes) {
+    strokes = strokes.filter(s => s.length);
+    if (!strokes.length) return [];
+    const T = build();
+    const splits = {};   // '' / 'd' / 'h' → { base strokes, scores per base kana, extra cost }
+    for (const [kind, n] of [['', 0], ['d', 2], ['h', 1]]) {
+      if (n && strokes.length <= n) continue;
+      const base = strokes.slice(0, strokes.length - n), marks = strokes.slice(strokes.length - n);
+      const d = describe(strokePoints(base));
+      const rises = lastStrokeRises(base);
+      const extra = n ? markCost(marks, base, kind) : 0;
+      const scores = {};
+      for (const b of BASES) {
+        let s = shapeScore(d, T[b]) + extra + STROKE_W * Math.min(3, Math.abs(base.length - BASE_STROKES[b]));
+        if (rises === true && FALLERS.has(b)) s += DIR_W;
+        if (rises === false && RISERS.has(b)) s += DIR_W;
+        scores[b] = s;
+      }
+      splits[kind] = scores;
+    }
+    return KINDS.filter(([, , kind]) => splits[kind])
+      .map(([id, b, kind]) => ({ id, score: splits[kind][b] }))
+      .sort((a, b) => a.score - b.score);
+  }
+
+  return { rank, build, skeleton };
 }
 
 /* ================= the cat ================= */
@@ -987,9 +1291,16 @@ const selectedPool = () => ROWS.filter(r => store.settings.rows.includes(r.id)).
 function renderHome() {
   const s = store.settings;
   document.querySelectorAll('[data-set]').forEach(btn => {
-    btn.setAttribute('aria-pressed', String(String(s[btn.dataset.set]) === btn.dataset.val));
+    // Draw mode always goes sound → kana, so show that as the direction.
+    const val = btn.dataset.set === 'dir' && s.mode === 'draw' ? 'rev' : String(s[btn.dataset.set]);
+    btn.setAttribute('aria-pressed', String(val === btn.dataset.val));
   });
-  $('#modeHint').hidden = !(s.mode === 'type' && s.dir !== 'fwd');
+  const hint = $('#modeHint');
+  if (s.mode === 'draw') hint.innerHTML = 'Draw mode: you see the sound, like “ji”, and draw the katakana.';
+  else if (s.mode === 'type' && s.dir !== 'fwd') hint.innerHTML = 'Heads up: ka → <span lang="ja">カ</span> cards are always tap-to-answer.';
+  else hint.innerHTML = '';
+  hint.hidden = !hint.innerHTML;
+  document.querySelectorAll('#dirSeg button').forEach(b => { b.disabled = s.mode === 'draw'; });
 
   const html = { basic: '', voiced: '' };
   for (const row of ROWS) {
@@ -1022,6 +1333,7 @@ document.addEventListener('click', e => {
     const key = setBtn.dataset.set;
     store.settings[key] = key === 'count' ? Number(setBtn.dataset.val) : setBtn.dataset.val;
     saveStore();
+    if (store.settings.mode === 'draw') warmRecognizer();
     renderHome();
     Sound.play('tap');
     return;
@@ -1062,6 +1374,7 @@ $('#startBtn').addEventListener('click', () => {
   const pool = selectedPool();
   if (!pool.length) return;
   if (store.settings.sound) Sound.ensure();
+  if (store.settings.mode === 'draw') warmRecognizer();
   history.pushState({ screen: 'quiz' }, '');
   startQuiz(pool, store.settings.count, pool);
 });
@@ -1151,9 +1464,10 @@ function nextCard() {
   q.recent.push(id);
   if (q.recent.length > 6) q.recent.shift();
   const s = store.settings;
-  const dir = s.dir === 'mix' ? (Math.random() < 0.5 ? 'fwd' : 'rev') : s.dir;
+  const drawing = s.mode === 'draw';
+  const dir = drawing ? 'rev' : s.dir === 'mix' ? (Math.random() < 0.5 ? 'fwd' : 'rev') : s.dir;
   const typing = dir === 'fwd' && s.mode === 'type';
-  q.card = { id, dir, typing, options: typing ? null : buildOptions(id, q.distractorPool) };
+  q.card = { id, dir, typing, drawing, options: typing || drawing ? null : buildOptions(id, q.distractorPool) };
   q.phase = 'ask';
   renderCard();
 }
@@ -1171,7 +1485,8 @@ function renderCard() {
   const card = $('#card');
   card.classList.remove('good', 'bad');
   restartAnim(card, 'deal');
-  $('#cardHint').textContent = c.dir === 'fwd' ? 'What sound is this?' : 'Find the katakana for…';
+  $('#cardHint').textContent = c.drawing ? 'Draw the katakana for…' : c.dir === 'fwd' ? 'What sound is this?' : 'Find the katakana for…';
+  screens.quiz.classList.toggle('drawing', c.drawing);
   const prompt = $('#prompt');
   prompt.className = 'prompt ' + (c.dir === 'fwd' ? 'is-kana' : 'is-romaji');
   prompt.lang = c.dir === 'fwd' ? 'ja' : 'en';
@@ -1181,7 +1496,14 @@ function renderCard() {
   $('#nextBtn').hidden = true;
 
   const choices = $('#choices'), form = $('#typeForm'), input = $('#typeInput');
-  if (c.typing) {
+  $('#drawBox').hidden = !c.drawing;
+  if (c.drawing) {
+    choices.hidden = true;
+    choices.innerHTML = '';
+    form.hidden = true;
+    if (document.activeElement === input) input.blur();
+    resetPad();
+  } else if (c.typing) {
     choices.hidden = true;
     choices.innerHTML = '';
     form.hidden = false;
@@ -1215,6 +1537,7 @@ function answer(correct, info = {}) {
   if (!q || q.phase !== 'ask') return;
   q.phase = 'feedback';
   const c = q.card, k = KANA[c.id];
+  q.undo = c.drawing ? snapshot(q) : null;
 
   const st = store.stats[c.id] || (store.stats[c.id] = { seen: 0, right: 0, wrong: 0, box: 0, last: 0 });
   st.seen++;
@@ -1238,6 +1561,14 @@ function answer(correct, info = {}) {
   } else if (!correct && info.typed) {
     const tid = kanaForInput(info.typed);
     oops = `<span class="oops">you typed “${esc(info.typed)}”${tid ? ` = <span lang="ja">${tid}</span>` : ''}</span>`;
+  } else if (!correct && info.drawnId) {
+    const p = KANA[info.drawnId];
+    oops = `<span class="oops">looks like <span lang="ja">${p.id}</span> (${promptText(p)}) to me</span>`;
+  }
+  if (c.drawing && !info.overridden && (correct || info.drawnId)) {
+    oops += correct
+      ? '<button type="button" class="fixlink" data-fix="wrong">Not quite? Mark it wrong</button>'
+      : '<button type="button" class="fixlink" data-fix="right">I drew it right ✓</button>';
   }
   $('#reveal').innerHTML = `<span class="ans">${main}${alt}</span>${oops}`;
 
@@ -1252,7 +1583,9 @@ function answer(correct, info = {}) {
     say($('#quizBubble'), milestone ? [`コンボ ×${q.combo}!`, 'konbo', `${q.combo} in a row!`] : pick(LINES.good));
     Sound.play(milestone ? 'combo' : 'good');
     burst(card, milestone ? { count: 70, power: 1.1 } : { count: 14, power: 0.55 });
-    q.timer = setTimeout(nextCard, milestone ? 1200 : 850);
+    if (c.drawing) $('#drawCheck').textContent = 'Next →';
+    // Drawings stay up longer, so there's time to compare with the answer or fix the verdict.
+    q.timer = setTimeout(nextCard, (milestone ? 1200 : 850) + (c.drawing ? 900 : 0));
   } else {
     q.combo = 0;
     if (!q.retry.some(r => r.id === c.id)) {
@@ -1264,7 +1597,11 @@ function answer(correct, info = {}) {
     say($('#quizBubble'), pick(LINES.bad));
     Sound.play('bad');
     buzz(90);
-    if (c.typing) {
+    if (c.drawing) {
+      const btn = $('#drawCheck');
+      btn.textContent = 'Next →';
+      btn.focus({ preventScroll: true });
+    } else if (c.typing) {
       $('#checkBtn').textContent = 'Next →';
       $('#skipBtn').hidden = true;
     } else {
@@ -1274,6 +1611,7 @@ function answer(correct, info = {}) {
     }
   }
   updateCombo(correct);
+  if (c.drawing) { Draw.ghost = c.id; pad.classList.remove('good', 'bad'); pad.classList.add(correct ? 'good' : 'bad'); updateDrawTools(); redraw(); }
 }
 
 /* -- tap answers -- */
@@ -1295,6 +1633,11 @@ $('#choices').addEventListener('click', e => {
 $('#nextBtn').addEventListener('click', () => { if (quiz && quiz.phase === 'feedback') nextCard(); });
 document.addEventListener('keydown', e => {
   if (!quiz || screens.quiz.hidden || !quiz.card || quiz.card.typing) return;
+  if (quiz.card.drawing) {
+    if (e.key === 'Enter' && !(document.activeElement instanceof HTMLButtonElement)) { e.preventDefault(); checkDrawing(); }
+    else if ((e.key === 'z' && (e.ctrlKey || e.metaKey)) || e.key === 'Backspace') { e.preventDefault(); undoStroke(); }
+    return;
+  }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (quiz.phase === 'ask' && /^[1-4]$/.test(e.key)) {
     const id = quiz.card.options[Number(e.key) - 1];
@@ -1361,6 +1704,198 @@ $('#skipBtn').addEventListener('click', () => {
 });
 // Keep the phone keyboard open when tapping the buttons next to the input.
 for (const id of ['#checkBtn', '#skipBtn']) $(id).addEventListener('mousedown', e => e.preventDefault());
+
+/* -- drawn answers -- */
+const pad = $('#pad'), padCv = $('#padCanvas');
+const Draw = { strokes: [], cur: null, ghost: null };
+let recognizer = null;
+function getRecognizer() {
+  if (!recognizer) {
+    const makeCanvas = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv; };
+    recognizer = makeRecognizer(makeCanvas, getComputedStyle(document.body).fontFamily);
+  }
+  return recognizer;
+}
+// Build the kana templates ahead of time (once the font is in), so Check feels instant.
+let warming = false;
+function warmRecognizer() {
+  if (warming) return;
+  warming = true;
+  const fontReady = document.fonts && document.fonts.load
+    ? document.fonts.load('500 96px "M PLUS Rounded 1c"', ALL_IDS.join('')).catch(() => {})
+    : Promise.resolve();
+  const idle = window.requestIdleCallback || (fn => setTimeout(fn, 200));
+  fontReady.then(() => idle(() => { try { getRecognizer().build(); } catch (e) { /* built on first Check instead */ } }));
+}
+
+const canDraw = () => !!(quiz && quiz.card && quiz.card.drawing && quiz.phase === 'ask');
+const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+function resetPad() {
+  Draw.strokes = [];
+  Draw.cur = null;
+  Draw.ghost = null;
+  pad.classList.remove('good', 'bad');
+  $('#drawCheck').textContent = 'Check';
+  sizePad();
+  updateDrawTools();
+}
+function sizePad() {
+  const w = padCv.getBoundingClientRect().width;
+  if (!w) return;
+  const px = Math.round(w * Math.min(3, window.devicePixelRatio || 1));
+  if (padCv.width !== px) { padCv.width = px; padCv.height = px; }
+  redraw();
+}
+window.addEventListener('resize', () => { if (quiz && quiz.card && quiz.card.drawing) sizePad(); });
+
+function redraw() {
+  const ctx = padCv.getContext('2d');
+  const W = padCv.width;
+  ctx.clearRect(0, 0, W, W);
+  // Practice-paper guides: a dashed cross through the middle.
+  ctx.save();
+  ctx.strokeStyle = cssVar('--cell');
+  ctx.lineWidth = Math.max(1, W * 0.006);
+  ctx.setLineDash([W * 0.025, W * 0.02]);
+  ctx.beginPath();
+  ctx.moveTo(W / 2, W * 0.04); ctx.lineTo(W / 2, W * 0.96);
+  ctx.moveTo(W * 0.04, W / 2); ctx.lineTo(W * 0.96, W / 2);
+  ctx.stroke();
+  ctx.restore();
+  // After checking, the real kana shows faintly behind the drawing to compare.
+  if (Draw.ghost) {
+    ctx.save();
+    ctx.globalAlpha = 0.3;
+    ctx.fillStyle = cssVar('--ink');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 ${Math.round(W * 0.78)}px ${getComputedStyle(document.body).fontFamily}`;
+    ctx.fillText(Draw.ghost, W / 2, W * 0.52);
+    ctx.restore();
+  }
+  ctx.strokeStyle = ctx.fillStyle = cssVar('--ink');
+  ctx.lineWidth = W * 0.045;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const s of Draw.strokes) {
+    if (s.length === 1) {
+      ctx.beginPath();
+      ctx.arc(s[0].x * W, s[0].y * W, ctx.lineWidth / 2, 0, Math.PI * 2);
+      ctx.fill();
+      continue;
+    }
+    ctx.beginPath();
+    ctx.moveTo(s[0].x * W, s[0].y * W);
+    for (let i = 1; i < s.length - 1; i++) {
+      const mx = (s[i].x + s[i + 1].x) / 2, my = (s[i].y + s[i + 1].y) / 2;
+      ctx.quadraticCurveTo(s[i].x * W, s[i].y * W, mx * W, my * W);
+    }
+    const last = s[s.length - 1];
+    ctx.lineTo(last.x * W, last.y * W);
+    ctx.stroke();
+  }
+}
+let redrawQueued = false;
+function queueRedraw() {
+  if (redrawQueued) return;
+  redrawQueued = true;
+  requestAnimationFrame(() => { redrawQueued = false; redraw(); });
+}
+function updateDrawTools() {
+  const empty = !Draw.strokes.length;
+  const asking = canDraw();
+  $('#padEmpty').hidden = !(empty && asking);
+  $('#drawUndo').disabled = empty || !asking;
+  $('#drawClear').disabled = empty || !asking;
+  $('#drawSkip').hidden = !asking;
+}
+
+// Points are stored as 0…1 of the pad's width, so they survive a resize.
+function padPoint(e) {
+  const r = padCv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+}
+padCv.addEventListener('pointerdown', e => {
+  if (!canDraw() || Draw.cur || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  e.preventDefault();
+  try { padCv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  Draw.cur = { id: e.pointerId, pts: [padPoint(e)] };
+  Draw.strokes.push(Draw.cur.pts);
+  updateDrawTools();
+  queueRedraw();
+});
+padCv.addEventListener('pointermove', e => {
+  if (!Draw.cur || e.pointerId !== Draw.cur.id) return;
+  e.preventDefault();
+  const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  const pts = Draw.cur.pts;
+  for (const ev of events.length ? events : [e]) {
+    const p = padPoint(ev), last = pts[pts.length - 1];
+    if (Math.hypot(p.x - last.x, p.y - last.y) > 0.004) pts.push(p);
+  }
+  queueRedraw();
+});
+function endStroke(e) {
+  if (!Draw.cur || e.pointerId !== Draw.cur.id) return;
+  Draw.cur = null;
+  queueRedraw();
+}
+padCv.addEventListener('pointerup', endStroke);
+padCv.addEventListener('pointercancel', endStroke);
+
+function undoStroke() {
+  if (!canDraw() || !Draw.strokes.length) return;
+  Draw.strokes.pop();
+  Draw.cur = null;
+  updateDrawTools();
+  redraw();
+}
+$('#drawUndo').addEventListener('click', undoStroke);
+$('#drawClear').addEventListener('click', () => {
+  if (!canDraw()) return;
+  Draw.strokes = [];
+  Draw.cur = null;
+  updateDrawTools();
+  redraw();
+});
+$('#drawSkip').addEventListener('click', () => { if (canDraw()) answer(false, {}); });
+
+function checkDrawing() {
+  const q = quiz;
+  if (!q || !q.card || !q.card.drawing) return;
+  if (q.phase === 'feedback') { nextCard(); return; }
+  if (q.phase !== 'ask') return;
+  const strokes = Draw.strokes.filter(s => s.length);
+  if (!strokes.length) { restartAnim(pad, 'nudge'); return; }
+  const ranked = getRecognizer().rank(strokes);
+  const id = q.card.id;
+  // A near-tie with the right answer counts: the drawing could be either.
+  const ok = ranked[0].id === id || (ranked[1] && ranked[1].id === id && ranked[1].score - ranked[0].score < 0.4);
+  answer(ok, { drawnId: ok ? id : ranked[0].id });
+}
+$('#drawCheck').addEventListener('click', checkDrawing);
+
+// "I drew it right" / "Mark it wrong": undo the verdict, then answer again the other way.
+function snapshot(q) {
+  const id = q.card.id;
+  return {
+    id, stat: store.stats[id] ? Object.assign({}, store.stats[id]) : null,
+    combo: q.combo, best: q.best, retry: q.retry.map(r => Object.assign({}, r)), i: q.i, logLen: q.log.length,
+  };
+}
+$('#reveal').addEventListener('click', e => {
+  const btn = e.target.closest('[data-fix]');
+  const q = quiz;
+  if (!btn || !q || q.phase !== 'feedback' || !q.undo) return;
+  const u = q.undo;
+  clearTimeout(q.timer);
+  if (u.stat) store.stats[u.id] = u.stat; else delete store.stats[u.id];
+  Object.assign(q, { combo: u.combo, best: u.best, retry: u.retry, i: u.i });
+  q.log.length = u.logLen;
+  q.phase = 'ask';
+  answer(btn.dataset.fix === 'right', { overridden: true });
+});
 
 $('#quitBtn').addEventListener('click', goHome);
 
@@ -1504,6 +2039,7 @@ if (history.state && history.state.screen) {
   if (history.length > 1) history.back();
 }
 showHome();
+if (store.settings.mode === 'draw') warmRecognizer();
 })();
 </script>
 </body>
