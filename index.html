@@ -613,6 +613,14 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
           <button type="button" data-set="practice" data-val="words"><span lang="ja">ピザ</span> Words</button>
         </div>
       </div>
+      <div class="field" id="fieldWdir">
+        <p class="label">Quiz me on</p>
+        <div class="seg" role="group" aria-label="Word quiz direction">
+          <button type="button" data-set="wdir" data-val="draw">pizza → <span lang="ja">ピザ</span></button>
+          <button type="button" data-set="wdir" data-val="read"><span lang="ja">ピザ</span> → pizza</button>
+          <button type="button" data-set="wdir" data-val="mix">🔀 Mix</button>
+        </div>
+      </div>
       <div class="field" id="fieldSpell">
         <p class="label">Show me</p>
         <div class="seg" role="group" aria-label="Word prompt">
@@ -869,6 +877,58 @@ for (const [themeId, name, icon, spec] of WORD_DEFS) {
   THEMES.push({ id: themeId, name, icon, ids });
 }
 const WORD_IDS = Object.keys(WORDS);
+
+// Other English answers that count, besides the meaning shown (plurals and small typos are fine too).
+const ALIASES = {
+  ポテト: 'french fries/chips/potato', アイス: 'ice', キャンディー: 'sweets/sweet/lolly', ラーメン: 'noodles',
+  パスタ: 'spaghetti', ハンバーガー: 'burger', ヨーグルト: 'yoghurt', ドーナツ: 'doughnut', ソーセージ: 'hot dog/hotdog',
+  コーラ: 'coke', ウイスキー: 'whiskey', ソーダ: 'soda water/pop/soft drink', ミルクティー: 'tea with milk',
+  スマホ: 'smart phone/phone/mobile/mobile phone/cellphone/cell phone', テレビ: 'television/telly',
+  パソコン: 'pc/laptop/personal computer', メール: 'mail/e mail', ゲーム: 'game/games', アプリ: 'application',
+  インターネット: 'web/net', ビデオ: 'video tape/videotape',
+  デパート: 'mall/shopping mall/department', スーパー: 'grocery store/grocery/super market', コンビニ: 'konbini/corner shop/convenience',
+  カフェ: 'coffee shop', トイレ: 'restroom/bathroom/wc/loo/lavatory', エレベーター: 'lift', ビル: 'office building/tower',
+  アパート: 'flat/apartment building', プール: 'pool', ジム: 'fitness/fitness center/gymnasium', キッチン: 'kitchen',
+  タクシー: 'cab', トラック: 'lorry', バイク: 'motorcycle/bike/scooter', ヘリコプター: 'chopper',
+  スーツケース: 'luggage/baggage/travel bag', ガイド: 'tour guide/guidebook', ツアー: 'trip/tour group',
+  サッカー: 'football', スキー: 'ski', バスケットボール: 'basketball', バレーボール: 'volleyball', ボクシング: 'boxing',
+  アニメ: 'animation/cartoon/cartoons', マンガ: 'comic/comics/comic book', ドラマ: 'drama/series/tv series/tv show/show/soap opera',
+  ジョギング: 'jog/running/run', ダンス: 'dancing',
+  シャツ: 'shirt/t shirt/tshirt', ズボン: 'pants/slacks', ネクタイ: 'tie', バッグ: 'handbag/purse', ノート: 'note/note book',
+  ティッシュ: 'tissue paper/kleenex', カップ: 'mug', ペン: 'ballpoint pen/ballpoint',
+  アメリカ: 'america/us/united states/united states of america', イギリス: 'britain/england/united kingdom/great britain',
+  ニューヨーク: 'nyc/new york city', オーストラリア: 'aussie',
+};
+// "Pizza 🍕" → "pizza": lower case, no accents, emoji, punctuation, spaces or a/an/the.
+const plainEnglish = str => str.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/[^a-z0-9 ]+/g, ' ').replace(/\b(a|an|the|to)\b/g, ' ').replace(/\s+/g, '');
+for (const w of WORD_IDS) {
+  const extra = ALIASES[w] ? ALIASES[w].split('/') : [];
+  WORDS[w].english = [...new Set([WORDS[w].meaning, ...extra].map(plainEnglish).filter(Boolean))];
+}
+function editDistance(a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+// Does a typed answer mean this word? close: accepted, but spelled a little off.
+function meaningMatch(id, typed) {
+  const v = plainEnglish(typed);
+  if (!v) return { ok: false };
+  const forms = x => [x, x.replace(/s$/, ''), x.replace(/es$/, '')];
+  for (const a of WORDS[id].english) {
+    if (forms(v).some(f => forms(a).includes(f))) return { ok: true, close: false };
+  }
+  for (const a of WORDS[id].english) {
+    const allowed = a.length >= 8 ? 2 : a.length >= 5 ? 1 : 0;
+    if (allowed && Math.min(...forms(v).map(f => editDistance(f, a))) <= allowed) return { ok: true, close: true };
+  }
+  return { ok: false };
+}
 const item = id => KANA[id] || WORDS[id];
 // Small kana are drawn like the big ones, just smaller.
 const SMALL = { ァ: 'ア', ィ: 'イ', ゥ: 'ウ', ェ: 'エ', ォ: 'オ', ッ: 'ツ', ャ: 'ヤ', ュ: 'ユ', ョ: 'ヨ' };
@@ -953,7 +1013,7 @@ const LINES = {
 /* ================= storage ================= */
 
 const STORE_KEY = 'katakata:v1';
-const DEFAULTS = { practice: 'kana', mode: 'tap', dir: 'fwd', count: 20, rows: ['a', 'k'], themes: ['food', 'drinks'], spell: 'show', sound: true, vibrate: true };
+const DEFAULTS = { practice: 'kana', mode: 'tap', dir: 'fwd', count: 20, rows: ['a', 'k'], themes: ['food', 'drinks'], spell: 'show', wdir: 'draw', sound: true, vibrate: true };
 const store = loadStore();
 
 function loadStore() {
@@ -964,6 +1024,7 @@ function loadStore() {
   if (!['kana', 'words'].includes(s.practice)) s.practice = DEFAULTS.practice;
   if (!['tap', 'type', 'draw'].includes(s.mode)) s.mode = DEFAULTS.mode;
   if (!['show', 'hide'].includes(s.spell)) s.spell = DEFAULTS.spell;
+  if (!['draw', 'read', 'mix'].includes(s.wdir)) s.wdir = DEFAULTS.wdir;
   s.themes = Array.isArray(s.themes) ? s.themes.filter(id => THEMES.some(t => t.id === id)) : DEFAULTS.themes.slice();
   if (!['fwd', 'rev', 'mix'].includes(s.dir)) s.dir = DEFAULTS.dir;
   if (![10, 20, 30].includes(s.count)) s.count = DEFAULTS.count;
@@ -1435,12 +1496,14 @@ function renderHome() {
   });
   const words = s.practice === 'words';
   $('#fieldMode').hidden = words;
-  $('#fieldSpell').hidden = !words;
+  $('#fieldWdir').hidden = !words;
+  $('#fieldSpell').hidden = !words || s.wdir === 'read';
   $('#fieldDir').hidden = words;
   $('#rowsPanel').hidden = words;
   $('#themesPanel').hidden = !words;
   const hint = $('#modeHint');
-  if (words) hint.innerHTML = (s.spell === 'hide'
+  if (words && s.wdir === 'read') hint.innerHTML = 'Word mode: you see <span lang="ja">ピザ</span> and type what it means in English, like “pizza”. Small typos are OK.';
+  else if (words) hint.innerHTML = (s.wdir === 'mix' ? 'Mixed: some words you read and type in English, some you draw. ' : '') + (s.spell === 'hide'
     ? 'Word mode: you see only “pizza 🍕” and draw <span lang="ja">ピザ</span> from memory, one box per katakana.'
     : 'Word mode: you see “piza · pizza 🍕” and draw <span lang="ja">ピザ</span>, one box per katakana.') +
     ' Draw small <span lang="ja">ッャュョ</span> small!';
@@ -1638,9 +1701,11 @@ function nextCard() {
   if (q.recent.length > 6) q.recent.shift();
   const s = store.settings;
   const word = !!WORDS[id];
-  const drawing = word || s.mode === 'draw';
-  const dir = drawing ? 'rev' : s.dir === 'mix' ? (Math.random() < 0.5 ? 'fwd' : 'rev') : s.dir;
-  const typing = !drawing && dir === 'fwd' && s.mode === 'type';
+  // A word is either read (see ピザ, type "pizza") or drawn (see "pizza", draw ピザ).
+  const read = word && (s.wdir === 'read' || (s.wdir === 'mix' && Math.random() < 0.5));
+  const drawing = word ? !read : s.mode === 'draw';
+  const dir = read ? 'fwd' : drawing ? 'rev' : s.dir === 'mix' ? (Math.random() < 0.5 ? 'fwd' : 'rev') : s.dir;
+  const typing = read || (!drawing && dir === 'fwd' && s.mode === 'type');
   q.card = {
     id, dir, typing, drawing, word, chars: word ? WORDS[id].chars : null,
     options: typing || drawing ? null : buildOptions(id, q.distractorPool),
@@ -1662,22 +1727,24 @@ function renderCard() {
   const card = $('#card');
   card.classList.remove('good', 'bad');
   restartAnim(card, 'deal');
-  $('#cardHint').textContent = c.drawing ? 'Draw the katakana for…' : c.dir === 'fwd' ? 'What sound is this?' : 'Find the katakana for…';
+  const read = c.word && !c.drawing;
+  $('#cardHint').textContent = read ? 'What does this mean?' : c.drawing ? 'Draw the katakana for…' : c.dir === 'fwd' ? 'What sound is this?' : 'Find the katakana for…';
   screens.quiz.classList.toggle('drawing', c.drawing);
-  screens.quiz.classList.toggle('wording', c.word);
+  screens.quiz.classList.toggle('wording', c.word && c.drawing);
   // "Hide spelling": the meaning becomes the prompt and the romaji stays hidden unless peeked at.
-  const hideSpell = c.word && store.settings.spell === 'hide';
+  const hideSpell = c.word && c.drawing && store.settings.spell === 'hide';
   const sub = $('#promptSub');
-  sub.hidden = !c.word || hideSpell;
+  sub.hidden = !c.word || read || hideSpell;
   sub.textContent = c.word && !hideSpell ? k.meaning : '';
   $('#peekBtn').hidden = !hideSpell;
   const prompt = $('#prompt');
   prompt.className = 'prompt ' + (c.dir === 'fwd' ? 'is-kana' : 'is-romaji');
   prompt.lang = c.dir === 'fwd' ? 'ja' : 'en';
   prompt.textContent = hideSpell ? k.meaning : c.dir === 'fwd' ? c.id : promptText(k);
-  // Long prompts like "basukettobooru" shrink to stay on one line.
+  // Long prompts like "basukettobooru" or バスケットボール shrink to stay on one line.
   const len = hideSpell ? [...k.meaning].length + 1 : c.word ? k.romaji.length : 0;
-  prompt.style.fontSize = c.word ? `min(${Math.floor(600 / Math.max(7, len))}px, 13vw, 7dvh)` : '';
+  prompt.style.fontSize = read ? `min(${Math.min(120, Math.floor(290 / c.chars.length))}px, 18dvh)`
+    : c.word ? `min(${Math.floor(600 / Math.max(7, len))}px, 13vw, 7dvh)` : '';
   $('#reveal').innerHTML = '';
   setMood(screens.quiz, 'idle');
   $('#nextBtn').hidden = true;
@@ -1696,6 +1763,9 @@ function renderCard() {
     form.hidden = false;
     input.value = '';
     input.classList.remove('good', 'bad');
+    input.maxLength = c.word ? 40 : 6;
+    input.placeholder = c.word ? 'type the English…' : 'type romaji…';
+    input.setAttribute('aria-label', c.word ? 'Type the English meaning' : 'Type the romaji');
     $('#checkBtn').textContent = 'Check';
     $('#skipBtn').hidden = false;
     input.focus({ preventScroll: true });
@@ -1724,7 +1794,7 @@ function answer(correct, info = {}) {
   if (!q || q.phase !== 'ask') return;
   q.phase = 'feedback';
   const c = q.card, k = item(c.id);
-  q.undo = c.drawing ? snapshot(q) : null;
+  q.undo = c.drawing || c.word ? snapshot(q) : null;
 
   const st = store.stats[c.id] || (store.stats[c.id] = { seen: 0, right: 0, wrong: 0, box: 0, last: 0 });
   st.seen++;
@@ -1737,24 +1807,30 @@ function answer(correct, info = {}) {
   q.i++;
   setProgress(q);
 
-  const main = c.word
+  const main = c.word && !c.drawing
+    ? `<span lang="ja">${c.id}</span> = ${esc(k.meaning)} <small>(${k.romaji})</small>`
+    : c.word
     ? `<span lang="ja">${c.id}</span>${store.settings.spell === 'hide' ? ` · ${k.romaji}` : ''}`
     : c.dir === 'fwd'
     ? `<span lang="ja">${c.id}</span> = ${k.romaji}`
     : `${promptText(k)} = <span lang="ja">${c.id}</span>`;
-  const alt = k.accept.length > 1 && !(c.dir === 'rev' && k.label) ? ` <small>(also ${k.accept.slice(1).join(', ')})</small>` : '';
+  const alt = c.word ? '' : k.accept.length > 1 && !(c.dir === 'rev' && k.label) ? ` <small>(also ${k.accept.slice(1).join(', ')})</small>` : '';
   let oops = '';
   if (!correct && info.pickedId) {
     const p = KANA[info.pickedId];
     oops = `<span class="oops">you picked <span lang="ja">${p.id}</span> = ${p.romaji}</span>`;
   } else if (!correct && info.typed) {
-    const tid = kanaForInput(info.typed);
+    const tid = c.word ? null : kanaForInput(info.typed);
     oops = `<span class="oops">you typed “${esc(info.typed)}”${tid ? ` = <span lang="ja">${tid}</span>` : ''}</span>`;
   } else if (!correct && info.drawnId) {
     oops = `<span class="oops">looks like <span lang="ja">${esc(nameOf(info.drawnId))}</span> to me</span>`;
   } else if (!correct && info.drawnText) {
     oops = `<span class="oops">looks like <span lang="ja">${esc(info.drawnText)}</span> to me` +
       `${info.sizeNote ? '<br>small kana go small: about half the box' : ''}</span>`;
+  }
+  if (correct && info.close) oops = `<span class="oops">close enough: you typed “${esc(info.typed)}”</span>`;
+  if (c.word && !c.drawing && !info.overridden && !correct && info.typed) {
+    oops += '<button type="button" class="fixlink" data-fix="right">That means the same, count it ✓</button>';
   }
   if (c.drawing && !info.overridden && (correct || info.drawnId || info.drawnText)) {
     oops += correct
@@ -1776,7 +1852,7 @@ function answer(correct, info = {}) {
     burst(card, milestone ? { count: 70, power: 1.1 } : { count: 14, power: 0.55 });
     if (c.drawing) $('#drawCheck').textContent = 'Next →';
     // Drawings stay up longer, so there's time to compare with the answer or fix the verdict.
-    q.timer = setTimeout(nextCard, (milestone ? 1200 : 850) + (c.drawing ? 900 : 0));
+    q.timer = setTimeout(nextCard, (milestone ? 1200 : 850) + (c.drawing || c.word ? 900 : 0));
   } else {
     q.combo = 0;
     if (!q.retry.some(r => r.id === c.id)) {
@@ -1877,7 +1953,7 @@ function submitTyped(v) {
 // keyboard passes through か on its way to が.
 function tryAutoAccept(composing) {
   const q = quiz;
-  if (!q || q.phase !== 'ask' || !q.card.typing) return;
+  if (!q || q.phase !== 'ask' || !q.card.typing || q.card.word) return;
   const v = normalize(input.value);
   if (!v || !isMatch(q.card.id, v)) return;
   if (isKanaText(v) ? !composing : canAutoAccept(v)) submitTyped(v);
@@ -1889,6 +1965,14 @@ $('#typeForm').addEventListener('submit', e => {
   const q = quiz;
   if (!q || !q.card || !q.card.typing) return;
   if (q.phase === 'feedback') { nextCard(); return; }
+  if (q.card.word) {
+    const typed = input.value.trim();
+    if (!typed) { restartAnim(input, 'nudge'); return; }
+    const m = meaningMatch(q.card.id, typed);
+    input.classList.add(m.ok ? 'good' : 'bad');
+    answer(m.ok, { typed, close: m.close });
+    return;
+  }
   const v = normalize(input.value);
   if (!v) { restartAnim(input, 'nudge'); return; }
   submitTyped(v);
@@ -2203,6 +2287,7 @@ $('#reveal').addEventListener('click', e => {
   q.log.length = u.logLen;
   q.phase = 'ask';
   if (q.card.word && right && Draw.results) Draw.results = Draw.results.map(() => ({ ok: true }));
+  if (q.card.typing) { input.classList.remove('good', 'bad'); input.classList.add(right ? 'good' : 'bad'); }
   answer(right, { overridden: true });
 });
 
