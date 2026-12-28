@@ -832,39 +832,101 @@ const WORD_DEFS = [
     'ステーキ:suteeki:steak 🥩|チーズ:chiizu:cheese 🧀|バター:bataa:butter 🧈|トマト:tomato:tomato 🍅|バナナ:banana:banana 🍌|' +
     'メロン:meron:melon 🍈|レモン:remon:lemon 🍋|オレンジ:orenji:orange 🍊|チョコレート:chokoreeto:chocolate 🍫|' +
     'クッキー:kukkii:cookie 🍪|ドーナツ:doonatsu:donut 🍩|スープ:suupu:soup 🥣|パスタ:pasuta:pasta 🍝|ポテト:poteto:fries 🍟|' +
-    'ソーセージ:sooseeji:sausage 🌭|ヨーグルト:yooguruto:yogurt|キャンディー:kyandii:candy 🍬'],
+    'ソーセージ:sooseeji:sausage 🌭|ヨーグルト:yooguruto:yogurt|キャンディー:kyandii:candy 🍬|オムレツ:omuretsu:omelette 🍳|' +
+    'スパゲッティ:supagetti:spaghetti 🍝|ホットドッグ:hottodoggu:hot dog 🌭|フライドチキン:furaidochikin:fried chicken 🍗|' +
+    'ハム:hamu:ham|ベーコン:beekon:bacon 🥓|ジャム:jamu:jam|マヨネーズ:mayoneezu:mayonnaise|ケチャップ:kechappu:ketchup|' +
+    'ソース:soosu:sauce|プリン:purin:pudding 🍮|ゼリー:zerii:jelly|ガム:gamu:chewing gum|デザート:dezaato:dessert|' +
+    'ポップコーン:poppukoon:popcorn 🍿|ランチ:ranchi:lunch|ディナー:dinaa:dinner|メニュー:menyuu:menu|レシピ:reshipi:recipe'],
+  ['fruit', 'Fruit & veg', '🥑',
+    'パイナップル:painappuru:pineapple 🍍|キウイ:kiui:kiwi 🥝|マンゴー:mangoo:mango 🥭|アボカド:abokado:avocado 🥑|' +
+    'グレープフルーツ:gureepufuruutsu:grapefruit|チェリー:cherii:cherry 🍒|ブルーベリー:buruuberii:blueberry 🫐|' +
+    'ココナッツ:kokonattsu:coconut 🥥|オリーブ:oriibu:olive 🫒|キャベツ:kyabetsu:cabbage 🥬|レタス:retasu:lettuce|' +
+    'ピーマン:piiman:green pepper 🫑|コーン:koon:corn 🌽|ブロッコリー:burokkorii:broccoli 🥦|セロリ:serori:celery|' +
+    'パセリ:paseri:parsley'],
   ['drinks', 'Drinks', '☕',
     'コーヒー:koohii:coffee ☕|ジュース:juusu:juice 🧃|ミルク:miruku:milk 🥛|ビール:biiru:beer 🍺|ワイン:wain:wine 🍷|' +
-    'コーラ:koora:cola 🥤|ティー:tii:tea 🍵|ミルクティー:mirukutii:milk tea 🧋|ウイスキー:uisukii:whisky 🥃|ソーダ:sooda:soda'],
+    'コーラ:koora:cola 🥤|ティー:tii:tea 🍵|ミルクティー:mirukutii:milk tea 🧋|ウイスキー:uisukii:whisky 🥃|ソーダ:sooda:soda|' +
+    'ココア:kokoa:cocoa|レモネード:remoneedo:lemonade|カクテル:kakuteru:cocktail 🍸|シャンパン:shanpan:champagne 🍾|' +
+    'ミネラルウォーター:mineraruwootaa:mineral water 💧|エスプレッソ:esupuresso:espresso|カフェラテ:kaferate:latte|' +
+    'スムージー:sumuujii:smoothie'],
   ['tech', 'Tech', '📱',
     'スマホ:sumaho:smartphone 📱|テレビ:terebi:TV 📺|カメラ:kamera:camera 📷|パソコン:pasokon:computer 💻|メール:meeru:email 📧|' +
     'インターネット:intaanetto:internet 🌐|ゲーム:geemu:video game 🎮|アプリ:apuri:app|パスワード:pasuwaado:password 🔑|' +
     'マウス:mausu:mouse 🖱️|キーボード:kiiboodo:keyboard ⌨️|ロボット:robotto:robot 🤖|ビデオ:bideo:video 📼|ラジオ:rajio:radio 📻|' +
-    'バッテリー:batterii:battery 🔋|プリンター:purintaa:printer 🖨️'],
+    'バッテリー:batterii:battery 🔋|プリンター:purintaa:printer 🖨️|タブレット:taburetto:tablet|ウェブサイト:webusaito:website|' +
+    'データ:deeta:data|ソフト:sofuto:software|ダウンロード:daunroodo:download|クリック:kurikku:click|ログイン:roguin:log in|' +
+    'チャット:chatto:chat 💬|ブログ:burogu:blog|スクリーン:sukuriin:screen|メッセージ:messeeji:message|イヤホン:iyahon:earphones 🎧|' +
+    'スピーカー:supiikaa:speaker 🔊|ケーブル:keeburu:cable|ドローン:doroon:drone'],
   ['places', 'Places', '🏙️',
-    'ホテル:hoteru:hotel 🏨|レストラン:resutoran:restaurant 🍽️|デパート:depaato:department store 🏬|スーパー:suupaa:supermarket 🛒|' +
-    'コンビニ:konbini:convenience store 🏪|カフェ:kafe:café|トイレ:toire:toilet 🚻|エレベーター:erebeetaa:elevator 🛗|' +
-    'ビル:biru:building 🏢|アパート:apaato:apartment 🏠|プール:puuru:swimming pool 🏊|ジム:jimu:gym 🏋️|オフィス:ofisu:office|' +
-    'キッチン:kitchin:kitchen 🍳'],
+    'ホテル:hoteru:hotel 🏨|レストラン:resutoran:restaurant 🍽️|デパート:depaato:department store 🏬|' +
+    'スーパー:suupaa:supermarket 🛒|コンビニ:konbini:convenience store 🏪|カフェ:kafe:café|トイレ:toire:toilet 🚻|' +
+    'エレベーター:erebeetaa:elevator 🛗|ビル:biru:building 🏢|アパート:apaato:apartment 🏠|プール:puuru:swimming pool 🏊|' +
+    'ジム:jimu:gym 🏋️|オフィス:ofisu:office|キッチン:kitchin:kitchen 🍳|ビーチ:biichi:beach 🏖️|スタジアム:sutajiamu:stadium 🏟️|' +
+    'テーマパーク:teemapaaku:theme park 🎡|バー:baa:bar|ショッピングモール:shoppingumooru:shopping mall 🛍️|' +
+    'ガソリンスタンド:gasorinsutando:gas station ⛽|ロビー:robii:lobby|タワー:tawaa:tower 🗼|キャンパス:kyanpasu:campus|' +
+    'ベーカリー:beekarii:bakery 🥐|クリニック:kurinikku:clinic'],
+  ['home', 'Home', '🛋️',
+    'ソファ:sofa:sofa 🛋️|ベランダ:beranda:balcony|エアコン:eakon:air conditioner|ストーブ:sutoobu:heater|ランプ:ranpu:lamp|' +
+    'ライト:raito:light 💡|スイッチ:suitchi:switch|ガス:gasu:gas|シャンプー:shanpuu:shampoo 🧴|ハンガー:hangaa:hanger|' +
+    'カーペット:kaapetto:carpet|クッション:kusshon:cushion|バスタオル:basutaoru:bath towel|' +
+    'トイレットペーパー:toirettopeepaa:toilet paper|ドライヤー:doraiyaa:hair dryer|フライパン:furaipan:frying pan 🍳|' +
+    'レンジ:renji:microwave'],
   ['travel', 'Travel', '🚌',
-    'バス:basu:bus 🚌|タクシー:takushii:taxi 🚕|トラック:torakku:truck 🚚|バイク:baiku:motorbike 🏍️|ヘリコプター:herikoputaa:helicopter 🚁|' +
-    'ボート:booto:boat 🚤|チケット:chiketto:ticket 🎫|パスポート:pasupooto:passport 🛂|スーツケース:suutsukeesu:suitcase 🧳|' +
-    'ガイド:gaido:guide|ツアー:tsuaa:tour'],
+    'バス:basu:bus 🚌|タクシー:takushii:taxi 🚕|トラック:torakku:truck 🚚|バイク:baiku:motorbike 🏍️|' +
+    'ヘリコプター:herikoputaa:helicopter 🚁|ボート:booto:boat 🚤|チケット:chiketto:ticket 🎫|パスポート:pasupooto:passport 🛂|' +
+    'スーツケース:suutsukeesu:suitcase 🧳|ガイド:gaido:guide|ツアー:tsuaa:tour|フライト:furaito:flight ✈️|' +
+    'ターミナル:taaminaru:terminal|ゲート:geeto:gate|ホームステイ:hoomusutei:homestay|ビザ:biza:visa|マップ:mappu:map 🗺️|' +
+    'カーナビ:kaanabi:car navigation|レンタカー:rentakaa:rental car 🚗|キャンプ:kyanpu:camping ⛺|ドライブ:doraibu:drive|' +
+    'リゾート:rizooto:resort 🏝️|モノレール:monoreeru:monorail 🚝|フェリー:ferii:ferry ⛴️'],
   ['fun', 'Sports & fun', '⚽',
     'サッカー:sakkaa:soccer ⚽|テニス:tenisu:tennis 🎾|ゴルフ:gorufu:golf ⛳|スキー:sukii:skiing ⛷️|' +
     'バスケットボール:basukettobooru:basketball 🏀|バレーボール:bareebooru:volleyball 🏐|ボクシング:bokushingu:boxing 🥊|' +
     'ダンス:dansu:dance 💃|ピアノ:piano:piano 🎹|ギター:gitaa:guitar 🎸|カラオケ:karaoke:karaoke 🎤|アニメ:anime:anime|' +
-    'マンガ:manga:manga 📚|ドラマ:dorama:TV drama|パーティー:paatii:party 🎉|ジョギング:jogingu:jogging 🏃'],
-  ['stuff', 'Things', '👕',
+    'マンガ:manga:manga 📚|ドラマ:dorama:TV drama|パーティー:paatii:party 🎉|ジョギング:jogingu:jogging 🏃|' +
+    'ジェットコースター:jettokoosutaa:roller coaster 🎢|ボウリング:bouringu:bowling 🎳|マラソン:marason:marathon|ヨガ:yoga:yoga 🧘|' +
+    'スケート:sukeeto:skating ⛸️|サーフィン:saafin:surfing 🏄|ゴール:gooru:goal 🥅|チャンピオン:chanpion:champion 🏆|' +
+    'コンサート:konsaato:concert|ライブ:raibu:live show|ドラム:doramu:drums 🥁|バイオリン:baiorin:violin 🎻|' +
+    'ゲームセンター:geemusentaa:arcade 🕹️|カード:kaado:cards 🃏|パズル:pazuru:puzzle 🧩'],
+  ['clothes', 'Clothes', '👗',
     'シャツ:shatsu:shirt 👕|スカート:sukaato:skirt|ズボン:zubon:trousers 👖|ネクタイ:nekutai:necktie 👔|ジャケット:jaketto:jacket 🧥|' +
-    'コート:kooto:coat|バッグ:baggu:bag 👜|ペン:pen:pen 🖊️|ノート:nooto:notebook 📓|テーブル:teeburu:table|ベッド:beddo:bed 🛏️|' +
-    'ドア:doa:door 🚪|カーテン:kaaten:curtain|ナイフ:naifu:knife 🔪|フォーク:fooku:fork 🍴|スプーン:supuun:spoon 🥄|' +
-    'カップ:kappu:cup|ティッシュ:tisshu:tissue 🧻|タオル:taoru:towel|シャワー:shawaa:shower 🚿'],
+    'コート:kooto:coat|セーター:seetaa:sweater|パジャマ:pajama:pajamas|ブーツ:buutsu:boots 👢|サンダル:sandaru:sandals 👡|' +
+    'スニーカー:suniikaa:sneakers 👟|ベルト:beruto:belt|ポケット:poketto:pocket|ボタン:botan:button|マフラー:mafuraa:scarf 🧣|' +
+    'スーツ:suutsu:suit|ドレス:doresu:dress 👗|サングラス:sangurasu:sunglasses 🕶️|ネックレス:nekkuresu:necklace|' +
+    'リボン:ribon:ribbon 🎀'],
+  ['stuff', 'Things', '👕',
+    'バッグ:baggu:bag 👜|ペン:pen:pen 🖊️|ノート:nooto:notebook 📓|テーブル:teeburu:table|ベッド:beddo:bed 🛏️|ドア:doa:door 🚪|' +
+    'カーテン:kaaten:curtain|ナイフ:naifu:knife 🔪|フォーク:fooku:fork 🍴|スプーン:supuun:spoon 🥄|カップ:kappu:cup|' +
+    'ティッシュ:tisshu:tissue 🧻|タオル:taoru:towel|シャワー:shawaa:shower 🚿'],
+  ['animals', 'Animals', '🐾',
+    'ライオン:raion:lion 🦁|パンダ:panda:panda 🐼|コアラ:koara:koala 🐨|ペンギン:pengin:penguin 🐧|ゴリラ:gorira:gorilla 🦍|' +
+    'カンガルー:kangaruu:kangaroo 🦘|キリン:kirin:giraffe 🦒|シマウマ:shimauma:zebra 🦓|ラクダ:rakuda:camel 🐫|カバ:kaba:hippo 🦛|' +
+    'ワニ:wani:crocodile 🐊|イルカ:iruka:dolphin 🐬|クジラ:kujira:whale 🐋|ウサギ:usagi:rabbit 🐰|ハムスター:hamusutaa:hamster 🐹|' +
+    'チーター:chiitaa:cheetah 🐆|ヒョウ:hyou:leopard|ダチョウ:dachou:ostrich|フラミンゴ:furamingo:flamingo 🦩|オウム:oumu:parrot 🦜|' +
+    'ペット:petto:pet'],
+  ['jobs', 'People & jobs', '🧑‍🍳',
+    'パイロット:pairotto:pilot|コック:kokku:cook|シェフ:shefu:chef|エンジニア:enjinia:engineer|デザイナー:dezainaa:designer|' +
+    'モデル:moderu:model|アイドル:aidoru:idol|スター:sutaa:star ⭐|ファン:fan:fan|ガードマン:gaadoman:security guard|' +
+    'アナウンサー:anaunsaa:announcer|カメラマン:kameraman:photographer 📸|ボランティア:borantia:volunteer|' +
+    'キャプテン:kyaputen:captain|リーダー:riidaa:leader|メンバー:menbaa:member|チーム:chiimu:team|マネージャー:maneejaa:manager'],
+  ['work', 'Work & school', '💼',
+    'テスト:tesuto:test 📝|レポート:repooto:report|ミーティング:miitingu:meeting|プロジェクト:purojekuto:project|' +
+    'スケジュール:sukejuuru:schedule|プレゼン:purezen:presentation|ファイル:fairu:file 📁|コピー:kopii:copy|' +
+    'ホッチキス:hotchikisu:stapler|クラス:kurasu:class|グループ:guruupu:group|アルバイト:arubaito:part-time job|' +
+    'ボーナス:boonasu:bonus 💰|サラリーマン:sarariiman:office worker|デスク:desuku:desk|カレンダー:karendaa:calendar 📆|' +
+    'ルール:ruuru:rule|ボールペン:boorupen:ballpoint pen 🖊️'],
+  ['colors', 'Colors', '🎨',
+    'ピンク:pinku:pink|ブルー:buruu:blue|グリーン:guriin:green|レッド:reddo:red|ホワイト:howaito:white|ブラック:burakku:black|' +
+    'グレー:guree:gray|イエロー:ieroo:yellow|パープル:paapuru:purple|ブラウン:buraun:brown|ベージュ:beeju:beige|' +
+    'ゴールド:goorudo:gold|シルバー:shirubaa:silver|カラー:karaa:color 🎨'],
   ['world', 'World', '🌏',
-    'アメリカ:amerika:USA 🇺🇸|イギリス:igirisu:UK 🇬🇧|フランス:furansu:France 🇫🇷|ドイツ:doitsu:Germany 🇩🇪|' +
-    'イタリア:itaria:Italy 🇮🇹|インドネシア:indoneshia:Indonesia 🇮🇩|タイ:tai:Thailand 🇹🇭|ブラジル:burajiru:Brazil 🇧🇷|' +
-    'カナダ:kanada:Canada 🇨🇦|オーストラリア:oosutoraria:Australia 🇦🇺|スペイン:supein:Spain 🇪🇸|メキシコ:mekishiko:Mexico 🇲🇽|' +
-    'ロンドン:rondon:London|パリ:pari:Paris 🗼|ニューヨーク:nyuuyooku:New York 🗽'],
+    'アメリカ:amerika:USA 🇺🇸|イギリス:igirisu:UK 🇬🇧|フランス:furansu:France 🇫🇷|ドイツ:doitsu:Germany 🇩🇪|イタリア:itaria:Italy 🇮🇹|' +
+    'インドネシア:indoneshia:Indonesia 🇮🇩|タイ:tai:Thailand 🇹🇭|ブラジル:burajiru:Brazil 🇧🇷|カナダ:kanada:Canada 🇨🇦|' +
+    'オーストラリア:oosutoraria:Australia 🇦🇺|スペイン:supein:Spain 🇪🇸|メキシコ:mekishiko:Mexico 🇲🇽|ロンドン:rondon:London|' +
+    'パリ:pari:Paris 🗼|ニューヨーク:nyuuyooku:New York 🗽|インド:indo:India 🇮🇳|ロシア:roshia:Russia 🇷🇺|エジプト:ejiputo:Egypt 🇪🇬|' +
+    'ベトナム:betonamu:Vietnam 🇻🇳|フィリピン:firipin:Philippines 🇵🇭|シンガポール:shingapooru:Singapore 🇸🇬|' +
+    'マレーシア:mareeshia:Malaysia 🇲🇾|オランダ:oranda:Netherlands 🇳🇱|スイス:suisu:Switzerland 🇨🇭|ギリシャ:girisha:Greece 🇬🇷|' +
+    'トルコ:toruko:Turkey 🇹🇷|ハワイ:hawai:Hawaii|ヨーロッパ:yooroppa:Europe 🇪🇺|アジア:ajia:Asia|アフリカ:afurika:Africa|' +
+    'ペルー:peruu:Peru 🇵🇪|ニュージーランド:nyuujiirando:New Zealand 🇳🇿|ローマ:rooma:Rome|ベルリン:berurin:Berlin'],
 ];
 const WORDS = {};
 const THEMES = [];
@@ -881,23 +943,47 @@ const WORD_IDS = Object.keys(WORDS);
 // Other English answers that count, besides the meaning shown (plurals and small typos are fine too).
 const ALIASES = {
   ポテト: 'french fries/chips/potato', アイス: 'ice', キャンディー: 'sweets/sweet/lolly', ラーメン: 'noodles',
-  パスタ: 'spaghetti', ハンバーガー: 'burger', ヨーグルト: 'yoghurt', ドーナツ: 'doughnut', ソーセージ: 'hot dog/hotdog',
+  パスタ: '', ハンバーガー: 'burger', ヨーグルト: 'yoghurt', ドーナツ: 'doughnut', ソーセージ: 'wiener/frankfurter',
   コーラ: 'coke', ウイスキー: 'whiskey', ソーダ: 'soda water/pop/soft drink', ミルクティー: 'tea with milk',
   スマホ: 'smart phone/phone/mobile/mobile phone/cellphone/cell phone', テレビ: 'television/telly',
   パソコン: 'pc/laptop/personal computer', メール: 'mail/e mail', ゲーム: 'game/games', アプリ: 'application',
   インターネット: 'web/net', ビデオ: 'video tape/videotape',
-  デパート: 'mall/shopping mall/department', スーパー: 'grocery store/grocery/super market', コンビニ: 'konbini/corner shop/convenience',
-  カフェ: 'coffee shop', トイレ: 'restroom/bathroom/wc/loo/lavatory', エレベーター: 'lift', ビル: 'office building/tower',
+  デパート: 'department', スーパー: 'grocery store/grocery/super market', コンビニ: 'konbini/corner shop/convenience',
+  カフェ: 'coffee shop', トイレ: 'restroom/bathroom/wc/loo/lavatory', エレベーター: 'lift', ビル: 'office building',
   アパート: 'flat/apartment building', プール: 'pool', ジム: 'fitness/fitness center/gymnasium', キッチン: 'kitchen',
   タクシー: 'cab', トラック: 'lorry', バイク: 'motorcycle/bike/scooter', ヘリコプター: 'chopper',
-  スーツケース: 'luggage/baggage/travel bag', ガイド: 'tour guide/guidebook', ツアー: 'trip/tour group',
+  スーツケース: 'luggage/baggage/travel bag', ガイド: 'tour guide', ツアー: 'trip/tour group',
   サッカー: 'football', スキー: 'ski', バスケットボール: 'basketball', バレーボール: 'volleyball', ボクシング: 'boxing',
   アニメ: 'animation/cartoon/cartoons', マンガ: 'comic/comics/comic book', ドラマ: 'drama/series/tv series/tv show/show/soap opera',
   ジョギング: 'jog/running/run', ダンス: 'dancing',
   シャツ: 'shirt/t shirt/tshirt', ズボン: 'pants/slacks', ネクタイ: 'tie', バッグ: 'handbag/purse', ノート: 'note/note book',
-  ティッシュ: 'tissue paper/kleenex', カップ: 'mug', ペン: 'ballpoint pen/ballpoint',
+  ティッシュ: 'tissue paper/kleenex', カップ: 'mug', ペン: '',
   アメリカ: 'america/us/united states/united states of america', イギリス: 'britain/england/united kingdom/great britain',
   ニューヨーク: 'nyc/new york city', オーストラリア: 'aussie',
+  ホットドッグ: 'hotdog', マヨネーズ: 'mayo', ケチャップ: 'catsup/tomato ketchup', プリン: 'custard pudding/flan/custard',
+  ゼリー: 'jello/jelly dessert', ガム: 'gum', オムレツ: 'omelet', ディナー: 'supper', ソース: 'gravy',
+  ピーマン: 'bell pepper/pepper/capsicum', コーン: 'sweetcorn/sweet corn/maize', キウイ: 'kiwi fruit/kiwifruit',
+  ココア: 'hot chocolate', カフェラテ: 'cafe latte/caffe latte/latte', ミネラルウォーター: 'water/bottled water',
+  タブレット: 'tablet computer/ipad', ウェブサイト: 'web site/site/homepage/web page', ソフト: 'soft/program/app software',
+  ログイン: 'login/sign in/signin', イヤホン: 'earphone/earbud/earbuds/headphones', スクリーン: 'display/monitor',
+  メッセージ: 'text/text message', ビーチ: 'seaside/shore', テーマパーク: 'amusement park',
+  ショッピングモール: 'mall/shopping center/shopping centre', ガソリンスタンド: 'petrol station/filling station/gas stand',
+  クリニック: 'doctor/doctors office', バー: 'pub', カーナビ: 'gps/sat nav/satnav/navigation/car navigation system',
+  レンタカー: 'hire car/car rental/rent a car', キャンプ: 'camp', ドライブ: 'driving/road trip', ゲート: 'boarding gate',
+  ホームステイ: 'home stay', ジェットコースター: 'rollercoaster', スケート: 'skate/ice skating', サーフィン: 'surf',
+  ゲームセンター: 'game center/game centre/amusement arcade', ライブ: 'live/gig/live music/live concert',
+  カード: 'card/playing cards', ドラム: 'drum/drum kit', オランダ: 'holland/the netherlands', トルコ: 'turkiye',
+  ニュージーランド: 'nz', セーター: 'jumper/pullover', パジャマ: 'pyjamas/pjs', スニーカー: 'trainers/running shoes/sneaker',
+  マフラー: 'muffler', ブーツ: 'boot', カバ: 'hippopotamus', ワニ: 'alligator/croc', ウサギ: 'bunny',
+  ヒョウ: 'panther/jaguar', オウム: 'cockatoo', グレー: 'grey', カラー: 'colour', ソファ: 'couch',
+  ベランダ: 'veranda/verandah/porch/terrace', エアコン: 'aircon/air con/ac/air conditioning',
+  ストーブ: 'stove/space heater', ハンガー: 'coat hanger/clothes hanger', カーペット: 'rug',
+  トイレットペーパー: 'loo roll/toilet roll', ドライヤー: 'hairdryer/dryer/blow dryer', フライパン: 'pan/skillet',
+  レンジ: 'microwave oven/range', ライト: 'lights', コック: 'cook', アイドル: 'pop idol/pop star', スター: 'celebrity',
+  ファン: 'supporter/fans', ガードマン: 'guard/security', アナウンサー: 'newsreader/presenter/news anchor',
+  カメラマン: 'cameraman', アルバイト: 'part time job/side job/arbeit/part time work',
+  サラリーマン: 'salaryman/businessman/company employee', テスト: 'exam/quiz', レポート: 'paper/essay', プレゼン: 'pitch',
+  ホッチキス: 'staple', コピー: 'photocopy', ボールペン: 'ballpoint/biro/pen',
 };
 // "Pizza 🍕" → "pizza": lower case, no accents, emoji, punctuation, spaces or a/an/the.
 const plainEnglish = str => str.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -906,6 +992,9 @@ for (const w of WORD_IDS) {
   const extra = ALIASES[w] ? ALIASES[w].split('/') : [];
   WORDS[w].english = [...new Set([WORDS[w].meaning, ...extra].map(plainEnglish).filter(Boolean))];
 }
+// Which words each English answer belongs to, so a real word is never taken as a typo of another.
+const ANSWER_OWNERS = {};
+for (const w of WORD_IDS) for (const e of WORDS[w].english) (ANSWER_OWNERS[e] = ANSWER_OWNERS[e] || []).push(w);
 function editDistance(a, b) {
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
@@ -923,6 +1012,7 @@ function meaningMatch(id, typed) {
   for (const a of WORDS[id].english) {
     if (forms(v).some(f => forms(a).includes(f))) return { ok: true, close: false };
   }
+  if (forms(v).some(f => ANSWER_OWNERS[f] && !ANSWER_OWNERS[f].includes(id))) return { ok: false };
   for (const a of WORDS[id].english) {
     const allowed = a.length >= 8 ? 2 : a.length >= 5 ? 1 : 0;
     if (allowed && Math.min(...forms(v).map(f => editDistance(f, a))) <= allowed) return { ok: true, close: true };
