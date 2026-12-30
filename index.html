@@ -1091,17 +1091,87 @@ const WORD_DEFS = {
     'トルコ:toruko:Turkey 🇹🇷|ハワイ:hawai:Hawaii|ヨーロッパ:yooroppa:Europe 🇪🇺|アジア:ajia:Asia|アフリカ:afurika:Africa|' +
     'ペルー:peruu:Peru 🇵🇪|ニュージーランド:nyuujiirando:New Zealand 🇳🇿|ローマ:rooma:Rome|ベルリン:berurin:Berlin'],
  ],
- // Native words, a first small set.
+ // Native words, mostly from the JLPT N5 vocabulary. A fourth field is how the word is
+ // usually written, when that's in kanji (shown after each answer): ねこ → 猫.
  hiragana: [
   ['h-animals', 'Animals', '🐾',
-    'ねこ:neko:cat 🐱|いぬ:inu:dog 🐶|とり:tori:bird 🐦|さかな:sakana:fish 🐟|うま:uma:horse 🐴|うし:ushi:cow 🐮|' +
-    'くま:kuma:bear 🐻|さる:saru:monkey 🐵|うさぎ:usagi:rabbit 🐰|かめ:kame:turtle 🐢|かえる:kaeru:frog 🐸|きんぎょ:kingyo:goldfish 🐠'],
-  ['h-food', 'Food & drink', '🍙',
-    'ごはん:gohan:rice 🍚|おにぎり:onigiri:rice ball 🍙|すし:sushi:sushi 🍣|みず:mizu:water 💧|おちゃ:ocha:tea 🍵|たまご:tamago:egg 🥚|' +
-    'にく:niku:meat 🥩|やさい:yasai:vegetables 🥦|りんご:ringo:apple 🍎|みかん:mikan:mandarin 🍊|いちご:ichigo:strawberry 🍓|ぎゅうにゅう:gyuunyuu:milk 🥛'],
+    'ねこ:neko:cat 🐱:猫|いぬ:inu:dog 🐶:犬|とり:tori:bird 🐦:鳥|さかな:sakana:fish 🐟:魚|うま:uma:horse 🐴:馬|うし:ushi:cow 🐮:牛|' +
+    'くま:kuma:bear 🐻:熊|さる:saru:monkey 🐵:猿|うさぎ:usagi:rabbit 🐰|かめ:kame:turtle 🐢:亀|かえる:kaeru:frog 🐸|きんぎょ:kingyo:goldfish 🐠:金魚|' +
+    'ぶた:buta:pig 🐷:豚|ひつじ:hitsuji:sheep 🐑:羊|にわとり:niwatori:chicken 🐔:鶏|あひる:ahiru:duck 🦆|へび:hebi:snake 🐍:蛇|' +
+    'むし:mushi:bug 🐛:虫|ちょう:chou:butterfly 🦋:蝶|はち:hachi:bee 🐝:蜂|かに:kani:crab 🦀:蟹|たこ:tako:octopus 🐙|' +
+    'きつね:kitsune:fox 🦊:狐|しか:shika:deer 🦌:鹿|とら:tora:tiger 🐯:虎|ぞう:zou:elephant 🐘:象'],
+  ['h-food', 'Food', '🍙',
+    'ごはん:gohan:rice 🍚:ご飯|おにぎり:onigiri:rice ball 🍙|すし:sushi:sushi 🍣:寿司|みず:mizu:water 💧:水|おちゃ:ocha:tea 🍵:お茶|' +
+    'たまご:tamago:egg 🥚:卵|にく:niku:meat 🥩:肉|やさい:yasai:vegetables 🥦:野菜|りんご:ringo:apple 🍎|みかん:mikan:mandarin 🍊|' +
+    'いちご:ichigo:strawberry 🍓|ぎゅうにゅう:gyuunyuu:milk 🥛:牛乳|あさごはん:asagohan:breakfast:朝ご飯|ひるごはん:hirugohan:lunch:昼ご飯|' +
+    'ばんごはん:bangohan:dinner:晩ご飯|おべんとう:obentou:boxed lunch 🍱:お弁当|みそしる:misoshiru:miso soup:味噌汁|うどん:udon:udon noodles|' +
+    'そば:soba:soba noodles|とうふ:toufu:tofu:豆腐|さとう:satou:sugar:砂糖|しお:shio:salt 🧂:塩|おかし:okashi:sweets 🍬:お菓子|' +
+    'くだもの:kudamono:fruit:果物|ぶどう:budou:grapes 🍇|もも:momo:peach 🍑:桃|すいか:suika:watermelon 🍉|こうちゃ:koucha:black tea:紅茶'],
   ['h-nature', 'Nature', '🌸',
-    'やま:yama:mountain ⛰️|かわ:kawa:river 🏞️|うみ:umi:sea 🌊|そら:sora:sky 🌤️|ほし:hoshi:star ⭐|つき:tsuki:moon 🌙|' +
-    'ゆき:yuki:snow ❄️|にじ:niji:rainbow 🌈|はっぱ:happa:leaf 🍃|さくら:sakura:cherry blossom 🌸|もり:mori:forest 🌲|いし:ishi:stone 🪨'],
+    'やま:yama:mountain ⛰️:山|かわ:kawa:river 🏞️:川|うみ:umi:sea 🌊:海|そら:sora:sky 🌤️:空|ほし:hoshi:star ⭐:星|つき:tsuki:moon 🌙:月|' +
+    'ゆき:yuki:snow ❄️:雪|にじ:niji:rainbow 🌈:虹|はっぱ:happa:leaf 🍃:葉っぱ|さくら:sakura:cherry blossom 🌸:桜|もり:mori:forest 🌲:森|いし:ishi:stone 🪨:石|' +
+    'はな:hana:flower 🌷:花|くさ:kusa:grass 🌿:草|たいよう:taiyou:sun ☀️:太陽|しま:shima:island 🏝️:島|いけ:ike:pond:池|' +
+    'みずうみ:mizuumi:lake:湖|すな:suna:sand:砂|なみ:nami:wave 🌊:波'],
+  ['h-weather', 'Weather', '🌦️',
+    'はる:haru:spring 🌸:春|なつ:natsu:summer 🌻:夏|あき:aki:autumn 🍁:秋|ふゆ:fuyu:winter ⛄:冬|てんき:tenki:weather:天気|' +
+    'あめ:ame:rain ☔:雨|かぜ:kaze:wind 🍃:風|くも:kumo:cloud ☁️:雲|はれ:hare:sunny ☀️:晴れ|くもり:kumori:cloudy ⛅:曇り|' +
+    'たいふう:taifuu:typhoon 🌀:台風|かみなり:kaminari:thunder ⚡:雷|あつい:atsui:hot 🥵:暑い|さむい:samui:cold 🥶:寒い|' +
+    'あたたかい:atatakai:warm:暖かい|すずしい:suzushii:cool:涼しい'],
+  ['h-body', 'Body', '💪',
+    'あたま:atama:head:頭|かお:kao:face:顔|かみ:kami:hair:髪|みみ:mimi:ear 👂:耳|くち:kuchi:mouth 👄:口|くび:kubi:neck:首|' +
+    'かた:kata:shoulder:肩|うで:ude:arm 💪:腕|ゆび:yubi:finger:指|おなか:onaka:belly:お腹|せなか:senaka:back:背中|' +
+    'あし:ashi:foot, leg 🦶:足|ひざ:hiza:knee:膝|からだ:karada:body:体|こころ:kokoro:heart, mind ❤️:心|ほね:hone:bone 🦴:骨'],
+  ['h-people', 'People', '👪',
+    'ひと:hito:person:人|かぞく:kazoku:family 👪:家族|ちち:chichi:my father:父|はは:haha:my mother:母|' +
+    'おとうさん:otousan:father:お父さん|おかあさん:okaasan:mother:お母さん|おにいさん:oniisan:older brother:お兄さん|' +
+    'おねえさん:oneesan:older sister:お姉さん|おとうと:otouto:younger brother:弟|いもうと:imouto:younger sister:妹|' +
+    'おじいさん:ojiisan:grandfather 👴|おばあさん:obaasan:grandmother 👵|おじさん:ojisan:uncle|おばさん:obasan:aunt|' +
+    'こども:kodomo:child 🧒:子供|あかちゃん:akachan:baby 👶:赤ちゃん|ともだち:tomodachi:friend:友達|せんせい:sensei:teacher 🧑‍🏫:先生|' +
+    'がくせい:gakusei:student 🧑‍🎓:学生|いしゃ:isha:doctor 🧑‍⚕️:医者|みんな:minna:everyone'],
+  ['h-home', 'Home', '🏠',
+    'いえ:ie:house 🏠:家|へや:heya:room:部屋|だいどころ:daidokoro:kitchen:台所|おふろ:ofuro:bath 🛁:お風呂|まど:mado:window 🪟:窓|' +
+    'いす:isu:chair 🪑:椅子|つくえ:tsukue:desk:机|とけい:tokei:clock ⏰:時計|かぎ:kagi:key 🔑:鍵|はし:hashi:chopsticks 🥢:箸|' +
+    'おさら:osara:plate:お皿|ちゃわん:chawan:rice bowl 🍚:茶碗|かさ:kasa:umbrella ☂️:傘|ふとん:futon:futon:布団|にわ:niwa:garden:庭|' +
+    'かいだん:kaidan:stairs:階段|げんかん:genkan:entrance hall:玄関|れいぞうこ:reizouko:fridge:冷蔵庫'],
+  ['h-things', 'Things', '👟',
+    'くつ:kutsu:shoes 👞:靴|くつした:kutsushita:socks 🧦:靴下|ぼうし:boushi:hat 🧢:帽子|ふく:fuku:clothes 👕:服|きもの:kimono:kimono 👘:着物|' +
+    'めがね:megane:glasses 👓:眼鏡|かばん:kaban:bag 👜:鞄|さいふ:saifu:wallet 👛:財布|ほん:hon:book 📖:本|しんぶん:shinbun:newspaper 📰:新聞|' +
+    'ざっし:zasshi:magazine:雑誌|えんぴつ:enpitsu:pencil ✏️:鉛筆|てがみ:tegami:letter ✉️:手紙|きって:kitte:stamp:切手|' +
+    'しゃしん:shashin:photo 📷:写真|じしょ:jisho:dictionary 📕:辞書|にもつ:nimotsu:luggage 🧳:荷物|おかね:okane:money 💴:お金|くすり:kusuri:medicine 💊:薬'],
+  ['h-places', 'Places', '🏫',
+    'がっこう:gakkou:school 🏫:学校|えき:eki:station 🚉:駅|みせ:mise:shop 🏪:店|びょういん:byouin:hospital 🏥:病院|' +
+    'びよういん:biyouin:hair salon 💇:美容院|ぎんこう:ginkou:bank 🏦:銀行|ゆうびんきょく:yuubinkyoku:post office 🏤:郵便局|' +
+    'こうえん:kouen:park 🏞️:公園|としょかん:toshokan:library 📚:図書館|えいがかん:eigakan:cinema 🎬:映画館|くうこう:kuukou:airport ✈️:空港|' +
+    'みち:michi:road:道|かいしゃ:kaisha:company 🏢:会社|じんじゃ:jinja:shrine ⛩️:神社|おてら:otera:temple:お寺|まち:machi:town 🏘️:町|' +
+    'くに:kuni:country:国|いりぐち:iriguchi:entrance:入口|でぐち:deguchi:exit:出口'],
+  ['h-colors', 'Colors', '🎨',
+    'あか:aka:red 🔴:赤|あお:ao:blue 🔵:青|しろ:shiro:white ⚪:白|くろ:kuro:black ⚫:黒|きいろ:kiiro:yellow 🟡:黄色|' +
+    'みどり:midori:green 🟢:緑|ちゃいろ:chairo:brown 🟤:茶色|むらさき:murasaki:purple 🟣:紫|はいいろ:haiiro:gray:灰色|' +
+    'ももいろ:momoiro:pink:桃色|きんいろ:kin’iro:gold:金色|ぎんいろ:gin’iro:silver:銀色|いろ:iro:color 🎨:色'],
+  ['h-time', 'Time', '⏰',
+    'きょう:kyou:today:今日|あした:ashita:tomorrow:明日|きのう:kinou:yesterday:昨日|おととい:ototoi:day before yesterday:一昨日|' +
+    'あさって:asatte:day after tomorrow:明後日|あさ:asa:morning 🌅:朝|ひる:hiru:noon:昼|よる:yoru:night 🌙:夜|まいにち:mainichi:every day:毎日|' +
+    'いま:ima:now:今|いつ:itsu:when|ことし:kotoshi:this year:今年|らいねん:rainen:next year:来年|じかん:jikan:time:時間|' +
+    'ごぜん:gozen:morning, a.m.:午前|ごご:gogo:afternoon, p.m.:午後'],
+  ['h-verbs', 'Verbs', '🏃',
+    'たべる:taberu:to eat 🍽️:食べる|のむ:nomu:to drink 🥤:飲む|みる:miru:to see 👀:見る|きく:kiku:to listen 👂:聞く|いく:iku:to go:行く|' +
+    'くる:kuru:to come:来る|ねる:neru:to sleep 😴:寝る|おきる:okiru:to wake up:起きる|かく:kaku:to write ✍️:書く|よむ:yomu:to read 📖:読む|' +
+    'はなす:hanasu:to speak:話す|あるく:aruku:to walk 🚶:歩く|はしる:hashiru:to run 🏃:走る|およぐ:oyogu:to swim 🏊:泳ぐ|' +
+    'あそぶ:asobu:to play:遊ぶ|かう:kau:to buy 🛍️:買う|まつ:matsu:to wait:待つ|つくる:tsukuru:to make:作る|あう:au:to meet:会う|' +
+    'わかる:wakaru:to understand:分かる|うたう:utau:to sing 🎤:歌う|あらう:arau:to wash:洗う'],
+  ['h-adj', 'Describing', '✨',
+    'おおきい:ookii:big:大きい|ちいさい:chiisai:small:小さい|たかい:takai:tall, expensive:高い|やすい:yasui:cheap:安い|ながい:nagai:long:長い|' +
+    'みじかい:mijikai:short:短い|あたらしい:atarashii:new:新しい|ふるい:furui:old:古い|おいしい:oishii:tasty 😋|かわいい:kawaii:cute 🥰|' +
+    'たのしい:tanoshii:fun 🎉:楽しい|むずかしい:muzukashii:difficult:難しい|やさしい:yasashii:kind, easy|はやい:hayai:fast, early|' +
+    'おそい:osoi:slow, late:遅い|おもい:omoi:heavy:重い|かるい:karui:light:軽い|あかるい:akarui:bright:明るい|くらい:kurai:dark:暗い|' +
+    'いい:ii:good 👍|わるい:warui:bad:悪い|げんき:genki:healthy, lively:元気|しずか:shizuka:quiet:静か|きれい:kirei:pretty, clean|' +
+    'すき:suki:liked ❤️:好き|きらい:kirai:disliked:嫌い'],
+  ['h-greet', 'Greetings', '👋',
+    'おはよう:ohayou:good morning 🌅|こんにちは:konnichiwa:hello 👋|こんばんは:konbanwa:good evening 🌙|さようなら:sayounara:goodbye|' +
+    'おやすみ:oyasumi:good night 😴|ありがとう:arigatou:thank you 🙏|すみません:sumimasen:excuse me, sorry|ごめんなさい:gomennasai:I’m sorry 🙇|' +
+    'いただきます:itadakimasu:let’s eat 🍽️|ごちそうさま:gochisousama:thanks for the meal|いってきます:ittekimasu:I’m off|' +
+    'ただいま:tadaima:I’m home 🏠|おかえり:okaeri:welcome home|はい:hai:yes|いいえ:iie:no|どうぞ:douzo:please, go ahead|' +
+    'おめでとう:omedetou:congratulations 🎉|よろしく:yoroshiku:nice to meet you 🤝|じゃあね:jaane:see you|もしもし:moshimoshi:hello on the phone 📞'],
  ],
 };
 // Kanji words by JLPT level, each made only from that level's kanji (and kana). A word is
@@ -1150,8 +1220,8 @@ const THEMES = [];  // themes of every script: filter by .script
 for (const script of SCRIPTS) {
   for (const [themeId, name, icon, spec] of WORD_DEFS[script] || []) {
     const ids = spec.split('|').map(token => {
-      const [word, romaji, meaning] = token.split(':');
-      WORDS[word] = { id: word, romaji, accept: [romaji], meaning, theme: themeId, chars: [...word], script };
+      const [word, romaji, meaning, written] = token.split(':');
+      WORDS[word] = { id: word, romaji, accept: [romaji], meaning, theme: themeId, chars: [...word], script, written: written || null };
       return word;
     });
     THEMES.push({ id: themeId, name, icon, ids, script });
@@ -1169,6 +1239,14 @@ for (const [level, themes] of Object.entries(KANJI_WORD_DEFS)) {
   }
 }
 const WORD_IDS = Object.keys(WORDS);
+// Spellings that trip people up, shown after the answer.
+const SPELL_NOTES = {
+  こんにちは: 'the は at the end is read wa', こんばんは: 'the は at the end is read wa',
+  おおきい: 'spelled おお, not おう', おとうさん: 'spelled とう: a long o', せんせい: 'spelled せい: a long e',
+  びょういん: 'a small ょ: びよういん is a hair salon', びよういん: 'a big よ: びょういん is a hospital',
+  おじいさん: 'a long い: おじさん is uncle', おばあさん: 'a long あ: おばさん is aunt',
+  おじさん: 'a short じ: おじいさん is grandfather', おばさん: 'a short ば: おばあさん is grandmother',
+};
 const themesOf = script => THEMES.filter(t => t.script === script);
 const isKanjiWord = id => !!WORDS[id] && WORDS[id].script === 'kanji';
 // Each word is two cards, scheduled apart: "ピザ|read" (see ピザ, type pizza) and "ピザ|draw".
@@ -1226,6 +1304,49 @@ const ALIASES = {
   きんぎょ: 'gold fish', ごはん: 'cooked rice/meal', おにぎり: 'onigiri/rice ball', おちゃ: 'green tea',
   やさい: 'vegetable/veggies/veg', みかん: 'orange/tangerine/satsuma/clementine/mandarin orange',
   うみ: 'ocean', いし: 'rock', もり: 'woods', はっぱ: 'leaves', さくら: 'sakura/cherry tree/cherry blossoms/cherry',
+  うま: 'pony', ぶた: 'pork/hog/swine', ひつじ: 'lamb', にわとり: 'hen/rooster', あひる: 'duckling', へび: 'serpent',
+  むし: 'insect/bugs/insects', はち: 'wasp/bumblebee/honeybee', ちょう: 'butterflies', たこ: 'octopi',
+  あさごはん: 'morning meal', ひるごはん: 'midday meal/luncheon', ばんごはん: 'supper/evening meal',
+  おべんとう: 'bento/lunch box/lunchbox/packed lunch', みそしる: 'miso', うどん: 'udon/noodles/thick noodles',
+  そば: 'soba/buckwheat noodles/noodles', とうふ: 'bean curd', おかし: 'candy/snacks/snack/sweet/confectionery',
+  くだもの: 'fruits', ぶどう: 'grape', すいか: 'water melon', こうちゃ: 'tea/english tea',
+  はな: 'flowers/blossom', くさ: 'weed/lawn', たいよう: 'sunshine', なみ: 'waves',
+  はる: 'springtime', なつ: 'summertime', あき: 'fall', かぜ: 'breeze', くも: 'clouds', あめ: 'rainy/rainfall',
+  はれ: 'sunny weather/clear/fine weather/clear sky', くもり: 'overcast/cloudy weather', かみなり: 'thunderstorm/lightning',
+  さむい: 'chilly/freezing', あたたかい: 'mild', すずしい: 'refreshing/cool weather',
+  かみ: 'hairs', うで: 'arms', ゆび: 'fingers/toe/toes', おなか: 'stomach/tummy/abdomen', せなか: 'spine',
+  こころ: 'spirit/soul', ひと: 'people/human', かぞく: 'families',
+  ちち: 'father/dad', はは: 'mother/mom/mum', おとうさん: 'dad/daddy/papa', おかあさん: 'mom/mum/mommy/mummy/mama',
+  おにいさん: 'big brother/elder brother/brother', おねえさん: 'big sister/elder sister/sister',
+  おとうと: 'little brother/brother', いもうと: 'little sister/sister', おじいさん: 'grandpa/granddad/old man',
+  おばあさん: 'grandma/granny/old woman', こども: 'kid/children/kids', あかちゃん: 'infant', ともだち: 'pal/buddy/friends',
+  せんせい: 'sensei/instructor/professor', いしゃ: 'physician', みんな: 'everybody/all',
+  いえ: 'home', へや: 'bedroom', おふろ: 'bathtub/bathroom', いす: 'seat', つくえ: 'table', とけい: 'watch',
+  はし: 'chopstick', おさら: 'dish/plates', ちゃわん: 'bowl/tea bowl', ふとん: 'bedding/mattress', にわ: 'yard/backyard',
+  かいだん: 'staircase/steps/stair', げんかん: 'entrance/entryway/front door/hall/foyer', れいぞうこ: 'refrigerator/icebox',
+  くつ: 'shoe', くつした: 'sock/stockings', ぼうし: 'cap', ふく: 'clothing', めがね: 'spectacles/eyeglasses',
+  かばん: 'backpack/briefcase/schoolbag', さいふ: 'purse', しゃしん: 'picture/photograph/pic', にもつ: 'baggage/bags',
+  おかね: 'cash', くすり: 'drug/medication/pill/pills', きって: 'postage stamp', しんぶん: 'paper',
+  びよういん: 'beauty salon/hairdresser/salon/hairdressers/barber', ゆうびんきょく: 'post',
+  えいがかん: 'movie theater/movie theatre/theater/movies', みち: 'street/way/path', かいしゃ: 'office/firm/business',
+  じんじゃ: 'shinto shrine', おてら: 'buddhist temple', まち: 'city', くに: 'nation', いりぐち: 'way in', でぐち: 'way out',
+  みせ: 'store', はいいろ: 'grey', ももいろ: 'peach', きんいろ: 'golden', いろ: 'colour',
+  おととい: 'the day before yesterday', あさって: 'the day after tomorrow', ひる: 'midday/daytime/lunchtime',
+  よる: 'evening', いま: 'right now/present', ごぜん: 'am/before noon', ごご: 'pm', まいにち: 'daily/everyday',
+  みる: 'look/watch', きく: 'hear/ask', ねる: 'go to bed/lie down', おきる: 'get up/wake', はなす: 'talk',
+  あそぶ: 'have fun', つくる: 'build/cook/create', あう: 'see', わかる: 'know', くる: 'arrive',
+  ちいさい: 'little/tiny', おおきい: 'large/huge', たかい: 'high', やすい: 'inexpensive', ふるい: 'ancient/used',
+  おいしい: 'delicious/yummy/good', かわいい: 'adorable', むずかしい: 'hard/tough', やさしい: 'gentle/nice/simple',
+  はやい: 'quick/soon', かるい: 'lightweight', あかるい: 'cheerful', くらい: 'gloomy', いい: 'nice/fine/great',
+  わるい: 'evil/wrong', げんき: 'well/energetic/cheerful', しずか: 'calm/silent/peaceful',
+  きれい: 'beautiful/neat/lovely', すき: 'like/love/favorite/favourite', きらい: 'dislike/hate/hated',
+  おはよう: 'morning', こんにちは: 'hi/good afternoon/good day', こんばんは: 'evening', さようなら: 'bye/farewell/good bye',
+  おやすみ: 'goodnight/night/sleep well', ありがとう: 'thanks/thank u', すみません: 'pardon/pardon me/i am sorry',
+  ごめんなさい: 'sorry/apologies/my bad/i apologize', いただきます: 'bon appetit/itadakimasu/thanks for the food',
+  ごちそうさま: 'thank you for the meal/that was delicious/thanks for the food', いってきます: 'im leaving/i am leaving/bye/see you later/i am off',
+  ただいま: 'im back/i am back/i am home', おかえり: 'welcome back', はい: 'yeah/yep/ok/okay', いいえ: 'nope/not at all',
+  どうぞ: 'here you are/here you go/after you', おめでとう: 'congrats/congratulation',
+  よろしく: 'pleased to meet you/nice meeting you/please treat me well', じゃあね: 'bye/see ya/see you later/later', もしもし: 'hello',
   // Kanji: every meaning shown counts too, so these are only the extras. Kanji that share an
   // answer (天 and 空 are both "sky") never show up as choices together.
   一: '1', 二: '2', 三: '3', 四: '4', 五: '5', 六: '6', 七: '7', 八: '8', 九: '9', 十: '10',
@@ -1259,9 +1380,10 @@ const ALIASES = {
 // "Pizza 🍕" → "pizza": lower case, no accents, emoji, punctuation, spaces or a/an/the.
 const plainEnglish = str => str.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/[^a-z0-9 ]+/g, ' ').replace(/\b(a|an|the|to)\b/g, ' ').replace(/\s+/g, '');
+// A meaning like "tall, expensive" accepts either.
 for (const w of WORD_IDS) {
   const extra = ALIASES[w] ? ALIASES[w].split('/') : [];
-  WORDS[w].english = [...new Set([WORDS[w].meaning, ...extra].map(plainEnglish).filter(Boolean))];
+  WORDS[w].english = [...new Set([WORDS[w].meaning, ...WORDS[w].meaning.split(', '), ...extra].map(plainEnglish).filter(Boolean))];
 }
 // A kanji counts any of its meanings; accept is the same list, so look-alike choices never overlap.
 for (const id of KANJI_IDS) {
@@ -2486,7 +2608,11 @@ function answer(correct, info = {}) {
   const reading = c.kanji ? `<span class="reading"><span lang="ja">${readingsOf(k)}</span>` +
     `${c.drawing ? ` · ${k.strokes} stroke${k.strokes === 1 ? '' : 's'}` : ''}</span>`
     : c.kword ? `<span class="reading parts">${c.chars.filter(ch => KANJI[ch]).map(ch =>
-      `<span lang="ja">${ch}</span> ${esc(KANJI[ch].meaning.split(', ')[0])}`).join(' · ')}</span>` : '';
+      `<span lang="ja">${ch}</span> ${esc(KANJI[ch].meaning.split(', ')[0])}`).join(' · ')}</span>`
+    // A kana word also shows how it's usually written (ねこ → 猫) and any spelling quirk.
+    : c.word && (k.written || SPELL_NOTES[c.id]) ? `<span class="reading parts">` +
+      [k.written ? `usually written <span lang="ja">${k.written}</span>` : '', SPELL_NOTES[c.id] ? esc(SPELL_NOTES[c.id]) : ''].filter(Boolean).join(' · ') +
+      '</span>' : '';
   const typedKanji = c.kanji && info.typed ? kanjiForMeaning(info.typed) : null;
   let oops = '';
   if (!correct && info.pickedId && c.kword) {
