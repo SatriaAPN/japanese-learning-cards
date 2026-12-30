@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>KataKata · Katakana Cards</title>
-<meta name="description" content="Playful katakana and hiragana flash cards. Tap or type the romaji, works offline.">
+<meta name="description" content="Playful katakana, hiragana and kanji flash cards. Tap, type or draw, works offline.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFF3E4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1C1830" media="(prefers-color-scheme: dark)">
@@ -266,7 +266,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sky); outli
   line-height: 1;
 }
 .cell .k { font-size: 20px; font-weight: 800; }
-.cell .r { font-size: 10px; font-weight: 700; margin-top: 3px; }
+.cell .r { font-size: 10px; font-weight: 700; margin-top: 3px; max-width: 100%; padding: 0 2px; text-align: center; }
+/* kanji meanings: longer ones shrink, and the longest may wrap ("ten thousand") */
+.cell .r.s { font-size: 8.5px; }
+.cell .r.xs { font-size: 8px; line-height: 1.05; hyphens: auto; overflow-wrap: anywhere; }
 .cell[data-m] { color: var(--on-color); }
 .cell[data-m="0"], .swatch.m0 { background: var(--m0); }
 .cell[data-m="1"], .swatch.m1 { background: var(--m1); }
@@ -359,6 +362,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sky); outli
 .reveal .ans { font-size: 20px; font-weight: 800; }
 .reveal small { font-size: 13px; font-weight: 700; color: var(--ink-soft); }
 .reveal .oops { font-size: 13px; font-weight: 700; color: var(--ink-soft); }
+.reveal .reading { font-size: 16px; font-weight: 800; color: var(--ink-soft); }
 .reveal .next { font-size: 12px; font-weight: 700; color: var(--ink-soft); opacity: .85; }
 .card.good { background: var(--good-soft); }
 .card.bad { background: var(--bad-soft); }
@@ -382,6 +386,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sky); outli
 }
 .choice.is-romaji { font-size: 28px; }
 .choice.is-kana { font-size: 40px; }
+.choice.is-meaning { font-size: 21px; line-height: 1.15; padding: 8px 10px; }
 .choice:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 var(--shade); }
 .choice:disabled { cursor: default; }
 .choice:disabled:not(.correct):not(.wrong) { opacity: .45; }
@@ -633,13 +638,13 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
         <div class="seg script" role="group" aria-label="Writing system">
           <button type="button" data-set="script" data-val="katakana"><span class="s-glyph" lang="ja">カ</span>Katakana</button>
           <button type="button" data-set="script" data-val="hiragana"><span class="s-glyph" lang="ja">あ</span>Hiragana</button>
-          <button type="button" class="is-soon" data-set="script" data-val="kanji" disabled><span class="s-glyph" lang="ja">漢</span>Kanji<span class="soon">coming soon</span></button>
+          <button type="button" data-set="script" data-val="kanji"><span class="s-glyph" lang="ja">漢</span>Kanji</button>
         </div>
       </div>
       <div class="field">
         <p class="label">Practice</p>
         <div class="seg" role="group" aria-label="Practice">
-          <button type="button" data-set="practice" data-val="kana"><span lang="ja" class="eg-kana">カ</span> Kana</button>
+          <button type="button" data-set="practice" data-val="kana"><span lang="ja" class="eg-kana">カ</span> <span class="eg-unit">Kana</span></button>
           <button type="button" data-set="practice" data-val="words" id="wordsBtn"><span lang="ja" class="eg-word">ピザ</span> Words<span class="soon">coming soon</span></button>
         </div>
       </div>
@@ -669,8 +674,8 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
       <div class="field" id="fieldDir">
         <p class="label">Quiz me on</p>
         <div class="seg" role="group" aria-label="Quiz direction" id="dirSeg">
-          <button type="button" data-set="dir" data-val="fwd"><span lang="ja" class="eg-kana">カ</span> → ka</button>
-          <button type="button" data-set="dir" data-val="rev">ka → <span lang="ja" class="eg-kana">カ</span></button>
+          <button type="button" data-set="dir" data-val="fwd"><span lang="ja" class="eg-kana">カ</span> → <span class="eg-sound">ka</span></button>
+          <button type="button" data-set="dir" data-val="rev"><span class="eg-sound">ka</span> → <span lang="ja" class="eg-kana">カ</span></button>
           <button type="button" data-set="dir" data-val="mix">🔀 Mix</button>
         </div>
       </div>
@@ -708,10 +713,7 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
         <button type="button" class="chip" data-quick="all">All</button>
         <button type="button" class="chip" data-quick="none">Clear</button>
       </div>
-      <div class="group-title">Basic <span>46 kana</span></div>
-      <div id="rowsBasic"></div>
-      <div class="group-title">Voiced <span lang="ja">゛゜</span> <span>25 kana</span></div>
-      <div id="rowsVoiced"></div>
+      <div id="rowList"></div>
       <div class="legend" aria-hidden="true">
         <span class="swatch"></span> new
         <span class="grow"></span>
@@ -759,7 +761,7 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
       <div class="drawbox" id="drawBox" hidden>
         <div class="slots" id="slots" hidden></div>
         <div class="pad" id="pad">
-          <canvas id="padCanvas" aria-label="Drawing pad: draw the kana here"></canvas>
+          <canvas id="padCanvas" aria-label="Drawing pad: draw your answer here"></canvas>
           <span class="pad-empty" id="padEmpty">draw here ✍️</span>
         </div>
         <div class="drawtools">
@@ -817,12 +819,14 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
 
 /* ================= data ================= */
 
-// The scripts you can learn, and what stands for each one in the UI: a kana, an example word,
-// and its small kana.
-const SCRIPTS = ['katakana', 'hiragana'];
+// The scripts you can learn, and what stands for each one in the UI: a character and what it
+// stands for (its sound, or a kanji's meaning), an example word, and its small kana.
+const KANA_SCRIPTS = ['katakana', 'hiragana'];
+const SCRIPTS = [...KANA_SCRIPTS, 'kanji'];
 const EG = {
-  katakana: { kana: 'カ', word: 'ピザ', romaji: 'piza', meaning: 'pizza', icon: '🍕', small: 'ッャュョ' },
-  hiragana: { kana: 'か', word: 'ねこ', romaji: 'neko', meaning: 'cat', icon: '🐱', small: 'っゃゅょ' },
+  katakana: { kana: 'カ', sound: 'ka', unit: 'Kana', word: 'ピザ', romaji: 'piza', meaning: 'pizza', icon: '🍕', small: 'ッャュョ' },
+  hiragana: { kana: 'か', sound: 'ka', unit: 'Kana', word: 'ねこ', romaji: 'neko', meaning: 'cat', icon: '🐱', small: 'っゃゅょ' },
+  kanji:    { kana: '木', sound: 'tree', unit: 'Kanji', word: '日本', romaji: 'nihon', meaning: 'Japan', icon: '🗾', small: '' },
 };
 
 // Per script: [row id, group, "kana:romaji/alt ..."] — the first romaji is the one we show.
@@ -864,26 +868,93 @@ const ROW_DEFS = {
 };
 
 const KANA = {};
-const ROWS = [];     // rows of every script: filter by .script
-const ALL_IDS = [];  // kana of every script
+const ROWS = [];     // rows of every script, kanji included: filter by .script
+const KANA_IDS = []; // kana of every script
 const IDS = Object.fromEntries(SCRIPTS.map(sc => [sc, []]));
-for (const script of SCRIPTS) {
+for (const script of KANA_SCRIPTS) {
   for (const [rowId, group, spec] of ROW_DEFS[script]) {
     const ids = spec.split(' ').map(token => {
       const [kana, romaji] = token.split(':');
       const accept = romaji.split('/');
       KANA[kana] = { id: kana, romaji: accept[0], accept, row: rowId, group, script };
-      ALL_IDS.push(kana);
+      KANA_IDS.push(kana);
       IDS[script].push(kana);
       return kana;
     });
     ROWS.push({ id: rowId, group, ids, script });
   }
 }
-const rowsOf = script => ROWS.filter(r => r.script === script);
 // ヂ/ヅ sound the same as ジ/ズ, so the romaji prompt needs a hint to tell them apart.
 for (const ch of 'ヂぢ') KANA[ch].label = 'ji (di)';
 for (const ch of 'ヅづ') KANA[ch].label = 'zu (du)';
+
+// JLPT N5 kanji, 100 of them, by group: [group id, title, [[row id, "kanji|kanji|…"], …]].
+// Each kanji is "kanji:meanings:kun readings:on readings:strokes". The first meaning labels it on
+// its row; the rest show on cards. Kun readings are in hiragana with the okurigana in brackets,
+// on readings in katakana, and either may be empty. Kanji are quizzed on what they mean; the
+// readings show after each answer.
+const KANJI_DEFS = [
+ ['k-num', 'Numbers', [
+  ['num1', '一:one:ひと(つ):イチ、イツ:1|二:two:ふた(つ):ニ:2|三:three:みっ(つ):サン:3|四:four:よん、よ(つ):シ:5|五:five:いつ(つ):ゴ:4'],
+  ['num2', '六:six:むっ(つ):ロク:4|七:seven:なな(つ):シチ:2|八:eight:やっ(つ):ハチ:2|九:nine:ここの(つ):キュウ、ク:2|十:ten:とお:ジュウ:2'],
+  ['num3', '百:hundred::ヒャク:6|千:thousand:ち:セン:3|万:ten thousand::マン、バン:3|円:yen, circle:まる(い):エン:4'],
+ ]],
+ ['k-days', 'Days', [
+  ['day1', '日:day, sun:ひ、か:ニチ、ジツ:4|月:moon, month:つき:ゲツ、ガツ:4|火:fire:ひ:カ:4|水:water:みず:スイ:4|木:tree, wood:き:モク、ボク:4'],
+  ['day2', '金:gold, money:かね:キン:8|土:earth, soil:つち:ド、ト:3|曜:weekday::ヨウ:18|週:week::シュウ:11|年:year:とし:ネン:6'],
+ ]],
+ ['k-time', 'Time', [
+  ['time1', '時:time, hour:とき:ジ:10|分:minute, part:わ(かる):フン、ブン:4|半:half:なか(ば):ハン:5|午:noon::ゴ:4|間:between, interval:あいだ、ま:カン、ケン:12'],
+  ['time2', '今:now:いま:コン:4|毎:every::マイ:6|前:before, front:まえ:ゼン:9|後:after, behind:あと、うし(ろ):ゴ、コウ:9'],
+ ]],
+ ['k-people', 'People & body', [
+  ['ppl1', '人:person:ひと:ジン、ニン:2|男:man:おとこ:ダン、ナン:7|女:woman:おんな:ジョ:3|子:child:こ:シ:3|友:friend:とも:ユウ:4'],
+  ['ppl2', '父:father:ちち:フ:4|母:mother:はは:ボ:5|先:ahead, previous:さき:セン:6|生:life, birth:い(きる)、う(まれる):セイ、ショウ:5|名:name:な:メイ、ミョウ:6'],
+  ['body', '口:mouth:くち:コウ:3|目:eye:め:モク:5|耳:ear:みみ:ジ:6|手:hand:て:シュ:4|足:foot, leg:あし:ソク:7'],
+ ]],
+ ['k-nature', 'Nature', [
+  ['nat1', '山:mountain:やま:サン:3|川:river:かわ:セン:3|天:heaven, sky:あま、あめ:テン:4|気:spirit, air::キ、ケ:6|雨:rain:あめ:ウ:8'],
+  ['nat2', '花:flower:はな:カ:7|空:sky, empty:そら、から:クウ:8'],
+ ]],
+ ['k-where', 'Directions', [
+  ['dir1', '上:up, above:うえ、あ(がる):ジョウ:3|下:down, below:した、さ(がる):カ、ゲ:3|中:inside, middle:なか:チュウ:4|外:outside:そと:ガイ:5|左:left:ひだり:サ:5'],
+  ['dir2', '右:right:みぎ:ウ、ユウ:5|東:east:ひがし:トウ:8|西:west:にし:セイ、サイ:6|南:south:みなみ:ナン:9|北:north:きた:ホク:5'],
+ ]],
+ ['k-places', 'Places & things', [
+  ['plc1', '国:country:くに:コク:8|学:study:まな(ぶ):ガク:8|校:school::コウ:10|駅:station::エキ:14|店:shop:みせ:テン:8'],
+  ['plc2', '本:book, origin:もと:ホン:5|車:car:くるま:シャ:7|電:electricity::デン:13|語:language:かた(る):ゴ:14|何:what:なに、なん:カ:7'],
+ ]],
+ ['k-verbs', 'Actions', [
+  ['act1', '行:go:い(く):コウ、ギョウ:6|来:come:く(る):ライ:7|見:see, look:み(る):ケン:7|聞:hear, listen:き(く):ブン、モン:14|食:eat, food:た(べる):ショク:9'],
+  ['act2', '飲:drink:の(む):イン:12|書:write:か(く):ショ:10|読:read:よ(む):ドク:14|話:talk, story:はな(す)、はなし:ワ:13|言:say, word:い(う)、こと:ゲン、ゴン:7'],
+  ['act3', '買:buy:か(う):バイ:12|休:rest:やす(む):キュウ:6|出:exit, go out:で(る)、だ(す):シュツ:5|入:enter:はい(る)、い(れる):ニュウ:2|立:stand:た(つ):リツ:5'],
+ ]],
+ ['k-adj', 'Describing', [
+  ['adj1', '大:big:おお(きい):ダイ、タイ:3|小:small, little:ちい(さい)、こ:ショウ:3|高:tall, expensive:たか(い):コウ:10|安:cheap, safe:やす(い):アン:6|新:new:あたら(しい):シン:13'],
+  ['adj2', '古:old:ふる(い):コ:5|長:long, chief:なが(い):チョウ:8|白:white:しろ:ハク:5|多:many:おお(い):タ:6|少:few, a bit:すく(ない)、すこ(し):ショウ:4'],
+ ]],
+];
+const KANJI = {};
+const KANJI_IDS = [];
+const GROUP_TITLES = { basic: 'Basic', voiced: 'Voiced <span lang="ja">゛゜</span>' };
+const readingList = str => str ? str.split('、') : [];
+for (const [group, title, rows] of KANJI_DEFS) {
+  GROUP_TITLES[group] = title;
+  for (const [rowId, spec] of rows) {
+    const ids = spec.split('|').map(token => {
+      const [ch, meaning, kun, on, strokes] = token.split(':');
+      KANJI[ch] = { id: ch, meaning, short: meaning.split(', ')[0], kun: readingList(kun), on: readingList(on), strokes: +strokes, row: rowId, group, script: 'kanji' };
+      KANJI_IDS.push(ch);
+      IDS.kanji.push(ch);
+      return ch;
+    });
+    ROWS.push({ id: rowId, group, ids, script: 'kanji' });
+  }
+}
+const CHAR_IDS = [...KANA_IDS, ...KANJI_IDS];  // every single-character card
+const rowsOf = script => ROWS.filter(r => r.script === script);
+// "やま · サン": a kanji's readings, kun then on.
+const readingsOf = k => [k.kun.join('、'), k.on.join('、')].filter(Boolean).join(' · ');
 
 // Everyday words, by script and theme: [theme id, name, icon, "word:romaji:meaning | …"].
 // Theme ids are unique across scripts. Every word uses only kana the draw pad knows: the 71
@@ -1023,8 +1094,9 @@ const wordIdsOf = script => themesOf(script).flatMap(t => t.ids);
 // Each word is two cards, scheduled apart: "ピザ|read" (see ピザ, type pizza) and "ピザ|draw".
 const WDIRS = { draw: ['draw'], read: ['read'], mix: ['draw', 'read'] };
 const cardKeys = (ids, wdir) => ids.flatMap(id => WDIRS[wdir].map(dir => `${id}|${dir}`));
-// What a round deals: a kana id, or a word card key. idOf gives back the kana or word.
+// What a round deals: a kana or kanji id, or a word card key. idOf gives back the character or word.
 const idOf = unit => unit.split('|')[0];
+const item = id => KANA[id] || KANJI[id] || WORDS[id];
 
 // Other English answers that count, besides the meaning shown (plurals and small typos are fine too).
 const ALIASES = {
@@ -1074,6 +1146,35 @@ const ALIASES = {
   きんぎょ: 'gold fish', ごはん: 'cooked rice/meal', おにぎり: 'onigiri/rice ball', おちゃ: 'green tea',
   やさい: 'vegetable/veggies/veg', みかん: 'orange/tangerine/satsuma/clementine/mandarin orange',
   うみ: 'ocean', いし: 'rock', もり: 'woods', はっぱ: 'leaves', さくら: 'sakura/cherry tree/cherry blossoms/cherry',
+  // Kanji: every meaning shown counts too, so these are only the extras. Kanji that share an
+  // answer (天 and 空 are both "sky") never show up as choices together.
+  一: '1', 二: '2', 三: '3', 四: '4', 五: '5', 六: '6', 七: '7', 八: '8', 九: '9', 十: '10',
+  百: '100/one hundred', 千: '1000/one thousand', 万: '10000/10k/myriad', 円: 'round/japanese yen',
+  日: 'sunday/days/daytime', 月: 'monday/months', 火: 'tuesday/flame/flames', 水: 'wednesday',
+  木: 'thursday/trees', 金: 'friday/metal/cash', 土: 'saturday/ground/dirt/land',
+  曜: 'day of week/day of the week/weekdays', 週: 'weeks/weekly', 年: 'years/age/annual',
+  時: 'hours/oclock/o clock/when', 分: 'minutes/understand/divide/portion/share', 半: 'half past/semi',
+  午: 'midday', 間: 'space/gap/room/among/pause', 今: 'present/current/right now', 毎: 'each/every time',
+  前: 'in front/ago/prior', 後: 'later/back/rear',
+  人: 'people/human/humans', 男: 'male/men/boy', 女: 'female/women/girl/lady', 子: 'children/kid/kids',
+  友: 'friends/friendship/companion', 父: 'dad/daddy/papa', 母: 'mom/mum/mommy/mummy/mama',
+  先: 'earlier/first/tip/future/former', 生: 'live/born/raw/alive/living', 名: 'names/famous/fame',
+  口: 'mouths/opening', 目: 'eyes', 耳: 'ears', 手: 'hands', 足: 'feet/legs',
+  山: 'mountains/mount/hill', 川: 'rivers/stream', 天: 'heavens/the heavens', 気: 'mind/mood/energy/atmosphere/feeling',
+  雨: 'rainy/rainfall', 花: 'flowers/blossom/bloom', 空: 'void/vacant/emptiness',
+  上: 'top/over/upper/on/upward', 下: 'under/beneath/lower/bottom/downward', 中: 'center/centre/inner/within/in',
+  外: 'outer/exterior/external/foreign/other',
+  国: 'nation/countries/state', 学: 'learning/learn/science/studies', 校: 'schools', 駅: 'stations/train station',
+  店: 'store/shops/stores', 本: 'books/main/true/real/base/source', 車: 'cars/vehicle/automobile/wheel',
+  電: 'electric/electrical/power/lightning', 語: 'languages/tongue',
+  行: 'going/travel/conduct', 来: 'coming/next/arrive', 見: 'watch/view/look at/seeing/seen/saw',
+  聞: 'ask/listen to/heard', 食: 'meal/eating/ate', 飲: 'drinking/beverage', 書: 'writing/wrote/written',
+  読: 'reading', 話: 'speak/conversation/tale/chat', 言: 'tell/words/said/statement',
+  買: 'purchase/bought/buying', 休: 'holiday/break/day off/vacation/relax', 出: 'leave/out/come out/put out/emerge',
+  入: 'go in/come in/put in/entry/insert/entrance', 立: 'stand up/rise/stood/establish',
+  大: 'large/great/huge', 小: 'tiny', 高: 'high/costly/height', 安: 'inexpensive/peaceful/calm',
+  新: 'fresh/novel/newly', 古: 'ancient/used/aged', 長: 'leader/boss/head/length', 白: 'whiteness',
+  多: 'much/lots/a lot/plenty/numerous', 少: 'little bit/slightly/some/scarce/a few',
 };
 // "Pizza 🍕" → "pizza": lower case, no accents, emoji, punctuation, spaces or a/an/the.
 const plainEnglish = str => str.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -1082,9 +1183,20 @@ for (const w of WORD_IDS) {
   const extra = ALIASES[w] ? ALIASES[w].split('/') : [];
   WORDS[w].english = [...new Set([WORDS[w].meaning, ...extra].map(plainEnglish).filter(Boolean))];
 }
-// Which words each English answer belongs to, so a real word is never taken as a typo of another.
+// A kanji counts any of its meanings; accept is the same list, so look-alike choices never overlap.
+for (const id of KANJI_IDS) {
+  const k = KANJI[id];
+  k.english = k.accept = [...new Set([...k.meaning.split(', '), ...(ALIASES[id] || '').split('/')].map(plainEnglish).filter(Boolean))];
+}
+// Which words and kanji each English answer belongs to, so a real answer is never taken as a
+// typo of another.
 const ANSWER_OWNERS = {};
-for (const w of WORD_IDS) for (const e of WORDS[w].english) (ANSWER_OWNERS[e] = ANSWER_OWNERS[e] || []).push(w);
+for (const w of [...WORD_IDS, ...KANJI_IDS]) for (const e of item(w).english) (ANSWER_OWNERS[e] = ANSWER_OWNERS[e] || []).push(w);
+// The kanji a typed English answer means, if any: "eye" → 目.
+const kanjiForMeaning = typed => {
+  const v = plainEnglish(typed);
+  return [v, v.replace(/s$/, ''), v.replace(/es$/, '')].map(f => (ANSWER_OWNERS[f] || []).find(id => KANJI[id])).find(Boolean) || null;
+};
 function editDistance(a, b) {
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
@@ -1094,36 +1206,35 @@ function editDistance(a, b) {
   }
   return prev[b.length];
 }
-// Does a typed answer mean this word? close: accepted, but spelled a little off.
+// Does a typed answer mean this word or kanji? close: accepted, but spelled a little off.
 function meaningMatch(id, typed) {
   const v = plainEnglish(typed);
   if (!v) return { ok: false };
   const forms = x => [x, x.replace(/s$/, ''), x.replace(/es$/, '')];
-  for (const a of WORDS[id].english) {
+  for (const a of item(id).english) {
     if (forms(v).some(f => forms(a).includes(f))) return { ok: true, close: false };
   }
   if (forms(v).some(f => ANSWER_OWNERS[f] && !ANSWER_OWNERS[f].includes(id))) return { ok: false };
-  for (const a of WORDS[id].english) {
+  for (const a of item(id).english) {
     const allowed = a.length >= 8 ? 2 : a.length >= 5 ? 1 : 0;
     if (allowed && Math.min(...forms(v).map(f => editDistance(f, a))) <= allowed) return { ok: true, close: true };
   }
   return { ok: false };
 }
-const item = id => KANA[id] || WORDS[id];
 // Small kana are drawn like the big ones, just smaller.
 const SMALL = {
   ァ: 'ア', ィ: 'イ', ゥ: 'ウ', ェ: 'エ', ォ: 'オ', ッ: 'ツ', ャ: 'ヤ', ュ: 'ユ', ョ: 'ヨ',
   ぁ: 'あ', ぃ: 'い', ぅ: 'う', ぇ: 'え', ぉ: 'お', っ: 'つ', ゃ: 'や', ゅ: 'ゆ', ょ: 'よ',
 };
 const SMALL_OF = Object.fromEntries(Object.entries(SMALL).map(([sm, big]) => [big, sm]));
-// How to name a character the draw pad saw: "シ (shi)", "small ツ", "ー (long vowel)".
 // Which script a character is in, small kana and ー included.
-const scriptOf = ch => /[\u3041-\u309f]/.test(ch) ? 'hiragana' : 'katakana';
-const nameOf = ch => KANA[ch] ? `${ch} (${promptText(KANA[ch])})` : SMALL[ch] ? `small ${SMALL[ch]}` : ch === 'ー' ? 'ー (long vowel)' : ch;
+const scriptOf = ch => KANJI[ch] ? 'kanji' : /[\u3041-\u309f]/.test(ch) ? 'hiragana' : 'katakana';
+// How to name a character the draw pad saw: "シ (shi)", "目 (eye)", "small ツ", "ー (long vowel)".
+const nameOf = ch => item(ch) && !WORDS[ch] ? `${ch} (${promptText(item(ch))})` : SMALL[ch] ? `small ${SMALL[ch]}` : ch === 'ー' ? 'ー (long vowel)' : ch;
 
-const ALL_ACCEPT = [...new Set(ALL_IDS.flatMap(id => KANA[id].accept))];
-const ROMAJI_TO_ID = Object.fromEntries(SCRIPTS.map(sc => [sc, {}]));
-for (const id of ALL_IDS) {
+const ALL_ACCEPT = [...new Set(KANA_IDS.flatMap(id => KANA[id].accept))];
+const ROMAJI_TO_ID = Object.fromEntries(KANA_SCRIPTS.map(sc => [sc, {}]));
+for (const id of KANA_IDS) {
   const map = ROMAJI_TO_ID[KANA[id].script];
   for (const r of KANA[id].accept) if (!(r in map)) map[r] = id;
 }
@@ -1135,13 +1246,17 @@ const LOOK_GROUPS = [
   'ハル', 'レル', 'オホ', 'ホネ',
   'あお', 'あめ', 'めぬ', 'ぬね', 'ねれわ', 'るろ', 'さちき', 'はほけ', 'ほま', 'よま', 'いりこ',
   'こに', 'たな', 'うら', 'しつ', 'くへ', 'すむ',
+  // Kanji
+  '日目白百', '目耳', '人入八', '木本休', '大天', '千十', '午年', '土上', '小少', '母毎', '聞間',
+  '話語読言', '飲食', '東車来', '四西', '女安', '子学', '名多外', '先生', '雨電', '山出', '左右',
+  '月円', '今金', '水木', '何休',
 ];
 const DAKUTEN_BASE = 'カキクケコサシスセソタチツテトハヒフヘホかきくけこさしすせそたちつてとはひふへほ';
 const HANDAKUTEN_BASE = 'ハヒフヘホはひふへほ';
-const LOOK = Object.fromEntries(ALL_IDS.map(id => [id, new Set()]));
-const SIBLING = Object.fromEntries(ALL_IDS.map(id => [id, new Set()]));
+const LOOK = Object.fromEntries(CHAR_IDS.map(id => [id, new Set()]));
+const SIBLING = Object.fromEntries(CHAR_IDS.map(id => [id, new Set()]));
 const shiftKana = (ch, n) => String.fromCodePoint(ch.codePointAt(0) + n);
-const link = (a, b, map) => { if (a !== b && KANA[a] && KANA[b]) { map[a].add(b); map[b].add(a); } };
+const link = (a, b, map) => { if (a !== b && map[a] && map[b]) { map[a].add(b); map[b].add(a); } };
 for (const ch of DAKUTEN_BASE) {
   link(ch, shiftKana(ch, 1), LOOK);
   link(ch, shiftKana(ch, 1), SIBLING);
@@ -1203,7 +1318,7 @@ const LINES = {
 /* ================= storage ================= */
 
 const STORE_KEY = 'katakata:v1';
-const DEFAULTS = { script: 'katakana', practice: 'kana', mode: 'tap', dir: 'fwd', count: 20, rows: { katakana: ['a', 'k'], hiragana: ['a', 'k'] }, themes: { katakana: ['food', 'drinks'], hiragana: ['h-animals', 'h-food'] }, spell: 'show', wdir: 'draw', sound: true, vibrate: true };
+const DEFAULTS = { script: 'katakana', practice: 'kana', mode: 'tap', dir: 'fwd', count: 20, rows: { katakana: ['a', 'k'], hiragana: ['a', 'k'], kanji: ['num1', 'num2'] }, themes: { katakana: ['food', 'drinks'], hiragana: ['h-animals', 'h-food'], kanji: [] }, spell: 'show', wdir: 'draw', sound: true, vibrate: true };
 const store = loadStore();
 
 function loadStore() {
@@ -1230,7 +1345,7 @@ function loadStore() {
   s.vibrate = s.vibrate !== false;
   const stats = {};
   const savedStats = data && data.stats && typeof data.stats === 'object' ? data.stats : {};
-  for (const id of ALL_IDS) {
+  for (const id of CHAR_IDS) {
     const v = savedStats[id];
     if (v && typeof v === 'object') {
       stats[id] = {
@@ -1281,7 +1396,10 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const overlaps = (a, b) => a.accept.some(r => b.accept.includes(r));
 const mastery = id => { const s = store.stats[id]; return s && s.seen ? s.box : -1; };
-const promptText = k => k.label || k.romaji;
+// What a character stands for: its sound, or a kanji's meaning. Rows show the short form.
+const answerOf = k => k.script === 'kanji' ? k.meaning : k.romaji;
+const promptText = k => k.label || answerOf(k);
+const shortOf = k => k.short || k.romaji;
 
 function restartAnim(el, cls) {
   el.classList.remove(cls);
@@ -1296,8 +1414,9 @@ function restartAnim(el, cls) {
 // whether they point the same way), and a blurred map of where lines of each direction are.
 // ゛ and ゜ are written last, so they're checked separately: the last 1 or 2 strokes are tried
 // as the marks, and must be small and sit at the top right. Stroke count and the direction
-// of シツソン's long stroke break near-ties.
-function makeRecognizer(makeCanvas, fontFamily) {
+// of シツソン's long stroke break near-ties. Kanji work the same way, with no marks: their
+// stroke counts come in as extraStrokes, { kanji: { 山: 3, … } }.
+function makeRecognizer(makeCanvas, fontFamily, extraStrokes = {}) {
   const G = 48;              // comparison grid
   const RENDER = 96;         // glyph render size, px
   const CAP = 7;             // a far-away point costs at most this much
@@ -1308,8 +1427,8 @@ function makeRecognizer(makeCanvas, fontFamily) {
   const MARK_W = 6;          // cost scale for marks in the wrong place or of the wrong shape
 
   // Strokes in each plain kana. A drawing is only compared with kana of the script asked for,
-  // since some look the same in both (ヘ/へ, リ/り).
-  const BASE_STROKES = {
+  // since some look the same in both (ヘ/へ, リ/り), or with kanji when a kanji is asked for.
+  const BASE_STROKES = Object.assign({
    katakana: {
     ア: 2, イ: 2, ウ: 3, エ: 3, オ: 3, カ: 2, キ: 3, ク: 2, ケ: 3, コ: 2, サ: 3, シ: 3, ス: 2, セ: 2, ソ: 2,
     タ: 3, チ: 3, ツ: 3, テ: 3, ト: 2, ナ: 2, ニ: 2, ヌ: 2, ネ: 4, ノ: 1, ハ: 2, ヒ: 2, フ: 1, ヘ: 1, ホ: 4,
@@ -1320,7 +1439,7 @@ function makeRecognizer(makeCanvas, fontFamily) {
     た: 4, ち: 2, つ: 1, て: 1, と: 2, な: 4, に: 3, ぬ: 2, ね: 2, の: 1, は: 3, ひ: 1, ふ: 4, へ: 1, ほ: 4,
     ま: 3, み: 2, む: 3, め: 2, も: 3, や: 3, ゆ: 2, よ: 2, ら: 2, り: 2, る: 1, れ: 2, ろ: 1, わ: 2, を: 3, ん: 1,
    },
-  };
+  }, extraStrokes);
   const STROKES = Object.assign({}, ...Object.values(BASE_STROKES));
   const BASES = Object.fromEntries(Object.entries(BASE_STROKES).map(([sc, counts]) => [sc, Object.keys(counts)]));
   const shift = (ch, n) => String.fromCodePoint(ch.codePointAt(0) + n);
@@ -1329,8 +1448,8 @@ function makeRecognizer(makeCanvas, fontFamily) {
   const KINDS = {};
   for (const sc of Object.keys(BASE_STROKES)) {
     const kinds = KINDS[sc] = BASES[sc].map(b => [b, b, '']);
-    for (const b of VOICED[sc]) kinds.push([shift(b, 1), b, 'd']);
-    for (const b of VOICED[sc].slice(-5)) kinds.push([shift(b, 2), b, 'h']);
+    for (const b of VOICED[sc] || '') kinds.push([shift(b, 1), b, 'd']);
+    for (const b of (VOICED[sc] || '').slice(-5)) kinds.push([shift(b, 2), b, 'h']);
   }
   const RISERS = new Set('シン'), FALLERS = new Set('ツソ');
 
@@ -1349,6 +1468,17 @@ function makeRecognizer(makeCanvas, fontFamily) {
     return pts.map(p => ({ x: (p.x - mx) * s + (G - 1) / 2, y: (p.y - my) * s + (G - 1) / 2, a: p.a }));
   }
   const thinOut = (pts, max) => pts.length <= max ? pts : pts.filter((_, i) => i % Math.ceil(pts.length / max) === 0);
+  // Keep at most max points, evenly spread over the shape: one per cell of a grid that grows
+  // until few enough are left. Skeleton pixels come in rows, so taking every other one (as
+  // thinOut does) could drop a whole upright line, like the right side of 日.
+  function spread(pts, max) {
+    for (let c = 0.5; pts.length > max; c += 0.1) {
+      const cells = new Set();
+      const kept = pts.filter(p => { const k = Math.round(p.x / c) * 4096 + Math.round(p.y / c); return !cells.has(k) && cells.add(k); });
+      if (kept.length <= max) return kept;
+    }
+    return pts;
+  }
   const pathLen = s => s.reduce((sum, p, i) => i ? sum + Math.hypot(p.x - s[i - 1].x, p.y - s[i - 1].y) : 0, 0);
   function bbox(pts) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -1463,12 +1593,21 @@ function makeRecognizer(makeCanvas, fontFamily) {
       return { x: p.x, y: p.y, a: n < 3 ? NaN : 0.5 * Math.atan2(2 * sxy, sxx - syy) };
     });
   }
-  const describe = pts => { const p = thinOut(fit(pts), 300); return { f: field(p), v: features(p) }; };
+  // Drawn points come in stroke order and are thinned along the strokes; skeleton points are spread.
+  const describe = (pts, isSkeleton) => { const p = (isSkeleton ? spread : thinOut)(fit(pts), 300); return { f: field(p), v: features(p) }; };
 
   const templates = {};
-  const template = b => templates[b] || (templates[b] = describe(skeleton(b)));
-  // Make a script's templates ahead of time, so the first Check is quick.
-  function build(script) { for (const b of BASES[script]) template(b); }
+  const template = b => templates[b] || (templates[b] = describe(skeleton(b), true));
+  // Make a script's templates ahead of time, so the first Check is quick. Given an idle
+  // callback's deadline, stops once its time is up; returns whether every template is made.
+  function build(script, deadline) {
+    for (const b of BASES[script]) {
+      if (templates[b]) continue;
+      template(b);
+      if (deadline && deadline.timeRemaining() < 2) return false;
+    }
+    return true;
+  }
 
   /* -- drawings -- */
 
@@ -1524,13 +1663,14 @@ function makeRecognizer(makeCanvas, fontFamily) {
     return MARK_W * cost / marks.length;
   }
 
-  // Score every kana of a script for a drawing, best first. strokes: [[{x, y}, …], …] in any units.
+  // Score every kana (or kanji) of a script for a drawing, best first. strokes: [[{x, y}, …], …]
+  // in any units.
   function rank(strokes, script = 'katakana') {
     strokes = strokes.filter(s => s.length);
     if (!strokes.length) return [];
     const splits = {};   // '' / 'd' / 'h' → { base strokes, scores per base kana, extra cost }
     for (const [kind, n] of [['', 0], ['d', 2], ['h', 1]]) {
-      if (n && strokes.length <= n) continue;
+      if (n && (strokes.length <= n || !VOICED[script])) continue;
       const base = strokes.slice(0, strokes.length - n), marks = strokes.slice(strokes.length - n);
       const d = describe(strokePoints(base));
       const rises = lastStrokeRises(base);
@@ -1735,7 +1875,7 @@ function renderHome() {
   const wordsBtn = $('#wordsBtn');
   wordsBtn.disabled = !hasWords(sc);
   wordsBtn.classList.toggle('is-soon', !hasWords(sc));
-  for (const key of ['kana', 'word', 'romaji', 'meaning']) document.querySelectorAll(`.eg-${key}`).forEach(el => { el.textContent = eg[key]; });
+  for (const key of ['kana', 'sound', 'unit', 'word', 'romaji', 'meaning']) document.querySelectorAll(`.eg-${key}`).forEach(el => { el.textContent = eg[key]; });
   $('#logoSub').textContent = `${sc} cards`;
   $('#fieldMode').hidden = words;
   $('#fieldWdir').hidden = !words;
@@ -1750,24 +1890,38 @@ function renderHome() {
     ? `Word mode: you see only “${eg.meaning} ${eg.icon}” and draw ${egWord} from memory, one box per ${sc}.`
     : `Word mode: you see “${eg.romaji} · ${eg.meaning} ${eg.icon}” and draw ${egWord}, one box per ${sc}.`) +
     ` Draw small <span lang="ja">${eg.small}</span> small!`;
-  else if (s.mode === 'draw') hint.innerHTML = `Draw mode: you see the sound, like “ji”, and draw the ${sc}.`;
-  else if (s.mode === 'type' && s.dir !== 'fwd') hint.innerHTML = `Heads up: ka → <span lang="ja">${eg.kana}</span> cards are always tap-to-answer.`;
+  else if (s.mode === 'draw') hint.innerHTML = sc === 'kanji'
+    ? `Draw mode: you see the meaning, like “${eg.sound}”, and draw the kanji.`
+    : `Draw mode: you see the sound, like “ji”, and draw the ${sc}.`;
+  else if (s.mode === 'type' && s.dir !== 'fwd') hint.innerHTML = `Heads up: ${eg.sound} → <span lang="ja">${eg.kana}</span> cards are always tap-to-answer.`;
+  else if (sc === 'kanji') hint.innerHTML = (s.mode === 'type' ? `Type what it means in English, like “${eg.sound}”. Small typos are OK. ` : '') +
+    `After each answer you see how it's read: <span lang="ja">山 = ${readingsOf(KANJI['山'])}</span>.`;
   else hint.innerHTML = '';
   hint.hidden = !hint.innerHTML;
   document.querySelectorAll('#dirSeg button').forEach(b => { b.disabled = s.mode === 'draw'; });
 
-  const html = { basic: '', voiced: '' };
+  // Rows under a title per group: Basic and Voiced for kana, Numbers, Days, … for kanji.
+  const unit = sc === 'kanji' ? 'kanji' : 'kana';
+  let html = '', group = null;
   for (const row of rowsOf(sc)) {
+    if (row.group !== group) {
+      group = row.group;
+      const n = rowsOf(sc).filter(r => r.group === group).reduce((sum, r) => sum + r.ids.length, 0);
+      html += `<div class="group-title">${GROUP_TITLES[group]} <span>${n} ${unit}</span></div>`;
+    }
     const on = s.rows[sc].includes(row.id);
     const cells = row.ids.map(id => {
-      const m = mastery(id);
-      return `<span class="cell"${m >= 0 ? ` data-m="${m}"` : ''}><span class="k" lang="ja">${id}</span><span class="r">${KANA[id].romaji}</span></span>`;
+      const m = mastery(id), label = shortOf(item(id));
+      // Long meanings (electricity, ten thousand) get a smaller label so they fit the cell.
+      const size = label.length > 9 ? ' xs' : label.length > 6 ? ' s' : '';
+      return `<span class="cell"${m >= 0 ? ` data-m="${m}"` : ''}><span class="k" lang="ja">${id}</span><span class="r${size}">${esc(label)}</span></span>`;
     }).join('');
-    const label = `Row ${row.ids.map(id => `${id} ${KANA[id].romaji}`).join(', ')}`;
-    html[row.group] += `<button type="button" class="row" data-row="${row.id}" aria-pressed="${on}" aria-label="${label}"><span class="tick" aria-hidden="true"></span><span class="cells">${cells}</span></button>`;
+    const label = `Row ${row.ids.map(id => `${id} ${shortOf(item(id))}`).join(', ')}`;
+    html += `<button type="button" class="row" data-row="${row.id}" aria-pressed="${on}" aria-label="${label}"><span class="tick" aria-hidden="true"></span><span class="cells">${cells}</span></button>`;
   }
-  $('#rowsBasic').innerHTML = html.basic;
-  $('#rowsVoiced').innerHTML = html.voiced;
+  $('#rowList').innerHTML = html;
+  // Kanji groups have no Basic/Voiced split: just All and Clear.
+  document.querySelectorAll('[data-quick="basic"], [data-quick="voiced"]').forEach(b => { b.hidden = sc === 'kanji'; });
 
   const seen = IDS[sc].filter(id => mastery(id) >= 0).length;
   const mastered = IDS[sc].filter(id => mastery(id) === 5).length;
@@ -1791,7 +1945,7 @@ function renderHome() {
   const start = $('#startBtn');
   start.disabled = n === 0;
   start.innerHTML = n
-    ? `<span lang="ja">スタート!</span><small>${s.count} cards · ${due ? `${due} due · ` : ''}${n} ${words ? 'words' : 'kana'}</small>`
+    ? `<span lang="ja">スタート!</span><small>${s.count} cards · ${due ? `${due} due · ` : ''}${n} ${words ? 'words' : unit}</small>`
     : words ? `Pick a theme first ↑` : `Pick a row first ↑`;
 }
 
@@ -2031,19 +2185,19 @@ function newCard(q, fresh) {
 
 function buildOptions(id, distractorPool) {
   const picked = [];
-  const canAdd = c => c !== id && !picked.includes(c) && ![id, ...picked].some(p => overlaps(KANA[p], KANA[c]));
+  const canAdd = c => c !== id && !picked.includes(c) && ![id, ...picked].some(p => overlaps(item(p), item(c)));
   const inPool = new Set(distractorPool);
   const looks = shuffle([...LOOK[id]]);
   // Up to 2 look-alikes. Dakuten siblings count even if their row isn't selected, but a
   // plain kana gets at most one (ヘ with both ベ and ペ would be an easy 50/50).
-  const siblingOk = c => SIBLING[id].has(c) && (KANA[id].group === 'voiced' || picked.every(p => inPool.has(p)));
+  const siblingOk = c => SIBLING[id].has(c) && (item(id).group === 'voiced' || picked.every(p => inPool.has(p)));
   for (const c of looks) {
     if (picked.length >= 2) break;
     if ((inPool.has(c) || siblingOk(c)) && canAdd(c)) picked.push(c);
   }
   for (const c of shuffle(distractorPool.slice())) { if (picked.length >= 3) break; if (canAdd(c)) picked.push(c); }
   for (const c of looks) { if (picked.length >= 3) break; if (canAdd(c)) picked.push(c); }
-  for (const c of shuffle(IDS[KANA[id].script].slice())) { if (picked.length >= 3) break; if (canAdd(c)) picked.push(c); }
+  for (const c of shuffle(IDS[item(id).script].slice())) { if (picked.length >= 3) break; if (canAdd(c)) picked.push(c); }
   return shuffle([id, ...picked]);
 }
 
@@ -2066,7 +2220,7 @@ function nextCard() {
   const dir = read ? 'fwd' : drawing ? 'rev' : s.dir === 'mix' ? (Math.random() < 0.5 ? 'fwd' : 'rev') : s.dir;
   const typing = read || (!drawing && dir === 'fwd' && s.mode === 'type');
   q.card = {
-    id, unit, dir, typing, drawing, word, chars: word ? WORDS[id].chars : null,
+    id, unit, dir, typing, drawing, word, kanji: !!KANJI[id], chars: word ? WORDS[id].chars : null,
     options: typing || drawing ? null : buildOptions(id, q.distractorPool),
     isNew: word && !store.mem[unit], spellShown: word && drawing && s.spell !== 'hide',
     retried: q.log.some(l => l.id === unit && (!l.correct || l.peeked)),
@@ -2092,7 +2246,8 @@ function renderCard() {
   restartAnim(card, 'deal');
   const read = c.word && !c.drawing;
   const sc = k.script;
-  $('#cardHint').textContent = read ? 'What does this mean?' : c.drawing ? `Draw the ${sc} for…` : c.dir === 'fwd' ? 'What sound is this?' : `Find the ${sc} for…`;
+  $('#cardHint').textContent = read || (c.kanji && c.dir === 'fwd') ? 'What does this mean?'
+    : c.drawing ? `Draw the ${sc} for…` : c.dir === 'fwd' ? 'What sound is this?' : `Find the ${sc} for…`;
   screens.quiz.classList.toggle('drawing', c.drawing);
   screens.quiz.classList.toggle('wording', c.word && c.drawing);
   // "Hide spelling": the meaning becomes the prompt and the romaji stays hidden unless peeked at.
@@ -2105,10 +2260,11 @@ function renderCard() {
   prompt.className = 'prompt ' + (c.dir === 'fwd' ? 'is-kana' : 'is-romaji');
   prompt.lang = c.dir === 'fwd' ? 'ja' : 'en';
   prompt.textContent = hideSpell ? k.meaning : c.dir === 'fwd' ? c.id : promptText(k);
-  // Long prompts like "basukettobooru" or バスケットボール shrink to stay on one line.
-  const len = hideSpell ? [...k.meaning].length + 1 : c.word ? k.romaji.length : 0;
+  // Long prompts like "basukettobooru", バスケットボール or "ten thousand" shrink to stay on one line.
+  const len = hideSpell ? [...k.meaning].length + 1 : c.word ? k.romaji.length : c.kanji ? k.meaning.length : 0;
   prompt.style.fontSize = read ? `min(${Math.min(120, Math.floor(290 / c.chars.length))}px, 18dvh)`
-    : c.word ? `min(${Math.floor(600 / Math.max(7, len))}px, 13vw, 7dvh)` : '';
+    : c.word || (c.kanji && c.drawing) ? `min(${Math.floor(600 / Math.max(7, len))}px, 13vw, 7dvh)`
+    : c.kanji && c.dir === 'rev' ? `min(${Math.floor(560 / Math.max(6, len))}px, 15vw, 12dvh)` : '';
   $('#reveal').innerHTML = '';
   setMood(screens.quiz, 'idle');
   $('#nextBtn').hidden = true;
@@ -2127,9 +2283,9 @@ function renderCard() {
     form.hidden = false;
     input.value = '';
     input.classList.remove('good', 'bad');
-    input.maxLength = c.word ? 40 : 6;
-    input.placeholder = c.word ? 'type the English…' : 'type romaji…';
-    input.setAttribute('aria-label', c.word ? 'Type the English meaning' : 'Type the romaji');
+    input.maxLength = c.word || c.kanji ? 40 : 6;
+    input.placeholder = c.word ? 'type the English…' : c.kanji ? 'meaning…' : 'type romaji…';
+    input.setAttribute('aria-label', c.word || c.kanji ? 'Type the English meaning' : 'Type the romaji');
     $('#checkBtn').textContent = 'Check';
     $('#skipBtn').hidden = false;
     input.focus({ preventScroll: true });
@@ -2138,9 +2294,10 @@ function renderCard() {
     if (document.activeElement === input) input.blur();
     choices.hidden = false;
     const isKana = c.dir === 'rev';
+    const cls = isKana ? 'is-kana' : c.kanji ? 'is-meaning' : 'is-romaji';
     choices.innerHTML = c.options.map((id, n) =>
-      `<button type="button" class="choice ${isKana ? 'is-kana' : 'is-romaji'}" data-id="${id}"${isKana ? ' lang="ja"' : ''}>` +
-      `<span class="kbd" aria-hidden="true">${n + 1}</span>${isKana ? id : KANA[id].romaji}</button>`
+      `<button type="button" class="choice ${cls}" data-id="${id}"${isKana ? ' lang="ja"' : ''}>` +
+      `<span class="kbd" aria-hidden="true">${n + 1}</span>${isKana ? id : esc(answerOf(item(id)))}</button>`
     ).join('');
   }
 }
@@ -2164,7 +2321,7 @@ function answer(correct, info = {}) {
   if (!q || q.phase !== 'ask') return;
   q.phase = 'feedback';
   const c = q.card, k = item(c.id);
-  q.undo = c.drawing || c.word ? snapshot(q) : null;
+  q.undo = c.drawing || c.word || c.kanji ? snapshot(q) : null;
 
   let next = '';
   if (c.word) {
@@ -2192,15 +2349,19 @@ function answer(correct, info = {}) {
     : c.word
     ? `<span lang="ja">${c.id}</span>${store.settings.spell === 'hide' ? ` · ${k.romaji}` : ''}`
     : c.dir === 'fwd'
-    ? `<span lang="ja">${c.id}</span> = ${k.romaji}`
-    : `${promptText(k)} = <span lang="ja">${c.id}</span>`;
-  const alt = c.word ? '' : k.accept.length > 1 && !(c.dir === 'rev' && k.label) ? ` <small>(also ${k.accept.slice(1).join(', ')})</small>` : '';
+    ? `<span lang="ja">${c.id}</span> = ${esc(answerOf(k))}`
+    : `${esc(promptText(k))} = <span lang="ja">${c.id}</span>`;
+  const alt = c.word || c.kanji ? '' : k.accept.length > 1 && !(c.dir === 'rev' && k.label) ? ` <small>(also ${k.accept.slice(1).join(', ')})</small>` : '';
+  // Kanji are quizzed on meaning, so every answer also shows how it's read.
+  const reading = c.kanji ? `<span class="reading"><span lang="ja">${readingsOf(k)}</span>` +
+    `${c.drawing ? ` · ${k.strokes} stroke${k.strokes === 1 ? '' : 's'}` : ''}</span>` : '';
+  const typedKanji = c.kanji && info.typed ? kanjiForMeaning(info.typed) : null;
   let oops = '';
   if (!correct && info.pickedId) {
-    const p = KANA[info.pickedId];
-    oops = `<span class="oops">you picked <span lang="ja">${p.id}</span> = ${p.romaji}</span>`;
+    const p = item(info.pickedId);
+    oops = `<span class="oops">you picked <span lang="ja">${p.id}</span> = ${esc(answerOf(p))}</span>`;
   } else if (!correct && info.typed) {
-    const tid = c.word ? null : kanaForInput(info.typed, k.script);
+    const tid = c.word ? null : c.kanji ? typedKanji : kanaForInput(info.typed, k.script);
     oops = `<span class="oops">you typed “${esc(info.typed)}”${tid ? ` = <span lang="ja">${tid}</span>` : ''}</span>`;
   } else if (!correct && info.drawnId) {
     oops = `<span class="oops">looks like <span lang="ja">${esc(nameOf(info.drawnId))}</span> to me</span>`;
@@ -2209,7 +2370,8 @@ function answer(correct, info = {}) {
       `${info.sizeNote ? '<br>small kana go small: about half the box' : ''}</span>`;
   }
   if (correct && info.close) oops = `<span class="oops">close enough: you typed “${esc(info.typed)}”</span>`;
-  if (c.word && !c.drawing && !info.overridden && !correct && info.typed) {
+  // Not for "mouth" on 一: that's 口's meaning, not another way to say "one".
+  if ((c.word || c.kanji) && c.typing && !info.overridden && !correct && info.typed && !typedKanji) {
     oops += '<button type="button" class="fixlink" data-fix="right">That means the same, count it ✓</button>';
   }
   if (c.drawing && !info.overridden && (correct || info.drawnId || info.drawnText)) {
@@ -2217,7 +2379,7 @@ function answer(correct, info = {}) {
       ? '<button type="button" class="fixlink" data-fix="wrong">Not quite? Mark it wrong</button>'
       : '<button type="button" class="fixlink" data-fix="right">I drew it right ✓</button>';
   }
-  $('#reveal').innerHTML = `<span class="ans">${main}${alt}</span>${oops}${next ? `<span class="next">${next}</span>` : ''}`;
+  $('#reveal').innerHTML = `<span class="ans">${main}${alt}</span>${reading}${oops}${next ? `<span class="next">${next}</span>` : ''}`;
 
   const card = $('#card');
   if (correct) {
@@ -2233,7 +2395,7 @@ function answer(correct, info = {}) {
     burst(card, milestone ? { count: 70, power: 1.1 } : { count: 14, power: 0.55 });
     if (c.drawing) $('#drawCheck').textContent = 'Next →';
     // Drawings stay up longer, so there's time to compare with the answer or fix the verdict.
-    q.timer = setTimeout(nextCard, (milestone ? 1200 : 850) + (c.drawing || c.word ? 900 : 0));
+    q.timer = setTimeout(nextCard, (milestone ? 1200 : 850) + (c.drawing || c.word ? 900 : c.kanji ? 700 : 0));
   } else {
     q.combo = 0;
     queueRetry(q, c.unit);
@@ -2336,6 +2498,15 @@ function submitTyped(v) {
 function tryAutoAccept(composing) {
   const q = quiz;
   if (!q || q.phase !== 'ask' || !q.card.typing || q.card.word) return;
+  if (q.card.kanji) {
+    // A kanji's meaning counts as soon as it's spelled right; near misses wait for Check.
+    const m = meaningMatch(q.card.id, input.value);
+    if (m.ok && !m.close && !composing) {
+      input.classList.add('good');
+      answer(true, { typed: input.value.trim() });
+    }
+    return;
+  }
   const v = normalize(input.value);
   if (!v || !isMatch(q.card.id, v)) return;
   if (isKanaText(v) ? !composing : canAutoAccept(v)) submitTyped(v);
@@ -2354,7 +2525,7 @@ $('#typeForm').addEventListener('submit', e => {
   const q = quiz;
   if (!q || !q.card || !q.card.typing) return;
   if (q.phase === 'feedback') { nextCard(); return; }
-  if (q.card.word) {
+  if (q.card.word || q.card.kanji) {
     const typed = input.value.trim();
     if (!typed) { restartAnim(input, 'nudge'); return; }
     const m = meaningMatch(q.card.id, typed);
@@ -2384,11 +2555,13 @@ let recognizer = null;
 function getRecognizer() {
   if (!recognizer) {
     const makeCanvas = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv; };
-    recognizer = makeRecognizer(makeCanvas, getComputedStyle(document.body).fontFamily);
+    const kanjiStrokes = Object.fromEntries(KANJI_IDS.map(id => [id, KANJI[id].strokes]));
+    recognizer = makeRecognizer(makeCanvas, getComputedStyle(document.body).fontFamily, { kanji: kanjiStrokes });
   }
   return recognizer;
 }
-// Build the kana templates ahead of time (once the font is in), so Check feels instant.
+// Build the templates ahead of time (once the font is in), so Check feels instant. 100 kanji
+// take a while, so they're built a few at a time while the page is idle.
 const warmed = new Set();
 function warmRecognizer() {
   const sc = store.settings.script;
@@ -2397,8 +2570,11 @@ function warmRecognizer() {
   const fontReady = document.fonts && document.fonts.load
     ? document.fonts.load('500 96px "M PLUS Rounded 1c"', IDS[sc].join('') + 'ー').catch(() => {})
     : Promise.resolve();
-  const idle = window.requestIdleCallback || (fn => setTimeout(fn, 200));
-  fontReady.then(() => idle(() => { try { getRecognizer().build(sc); } catch (e) { /* built on first Check instead */ } }));
+  const idle = window.requestIdleCallback ? fn => requestIdleCallback(fn) : fn => setTimeout(() => fn({ timeRemaining: () => 12 }), 50);
+  const step = deadline => {
+    try { if (!getRecognizer().build(sc, deadline)) idle(step); } catch (e) { /* built on first Check instead */ }
+  };
+  fontReady.then(() => idle(step));
 }
 
 const canDraw = () => !!(quiz && quiz.card && quiz.card.drawing && quiz.phase === 'ask');
@@ -2713,7 +2889,7 @@ function finishQuiz() {
   $('#perfectNote').hidden = missed.length > 0;
   // A word missed both ways is one chip; "practice" still drills each way you missed it.
   $('#missedList').innerHTML = [...new Set(missed.map(idOf))].map(id =>
-    `<span class="mchip${WORDS[id] ? ' is-word' : ''}"><b lang="ja">${id}</b><small>${item(id).romaji}</small></span>`).join('');
+    `<span class="mchip${WORDS[id] ? ' is-word' : ''}"><b lang="ja">${id}</b><small>${esc(shortOf(item(id)))}</small></span>`).join('');
   const practice = $('#practiceBtn');
   practice.hidden = !missed.length;
   practice.textContent = `Practice my ${missed.length} mistake${missed.length === 1 ? '' : 's'}`;

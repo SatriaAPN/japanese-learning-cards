@@ -1,7 +1,7 @@
 {
   "name": "KataKata · Katakana Cards",
   "short_name": "KataKata",
-  "description": "Playful katakana and hiragana flash cards. Tap or type the romaji, works offline.",
+  "description": "Playful katakana, hiragana and kanji flash cards. Tap, type or draw, works offline.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
