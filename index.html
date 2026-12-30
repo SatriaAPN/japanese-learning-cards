@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>KataKata · Katakana Cards</title>
-<meta name="description" content="Playful katakana flash cards. Tap or type the romaji, works offline.">
+<meta name="description" content="Playful katakana and hiragana flash cards. Tap or type the romaji, works offline.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFF3E4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1C1830" media="(prefers-color-scheme: dark)">
@@ -120,6 +120,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sky); outli
 .field + .field { margin-top: 14px; }
 .seg { display: flex; gap: 8px; }
 .seg button {
+  position: relative;
   flex: 1; min-width: 0;
   font-weight: 800; font-size: 15px;
   padding: 10px 4px;
@@ -133,15 +134,16 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sky); outli
 .seg button[aria-pressed="true"] { background: var(--sun); color: var(--on-color); }
 .seg button:disabled { opacity: .4; cursor: not-allowed; }
 .seg button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shade); }
-/* writing-system picker: a big glyph over the name; scripts that aren't built yet wear a sticker */
+/* writing-system picker: a big glyph over the name */
 .seg.script button {
-  position: relative;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   padding: 12px 4px 10px; font-size: 14px;
 }
 .s-glyph { font-size: 26px; line-height: 1.1; }
-.seg.script button:disabled { opacity: 1; color: var(--ink-soft); background: transparent; border-style: dashed; box-shadow: none; }
-.seg.script button:disabled .s-glyph { opacity: .4; }
+/* options that aren't built yet: dashed and faded, with a "coming soon" sticker */
+.seg button.is-soon { opacity: 1; color: var(--ink-soft); background: transparent; border-style: dashed; box-shadow: none; }
+.seg button.is-soon > [lang] { opacity: .4; }
+.seg button:not(.is-soon) > .soon { display: none; }
 .soon {
   position: absolute; top: -11px; right: -5px;
   transform: rotate(5deg);
@@ -613,7 +615,7 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
     <header class="topbar">
       <div class="brand">
         <span class="logo" lang="ja" aria-label="KataKata"><b>カ</b><b>タ</b><b>カ</b><b>タ</b></span>
-        <span class="logo-sub">katakana cards</span>
+        <span class="logo-sub" id="logoSub">katakana cards</span>
       </div>
       <button type="button" id="installBtn" class="btn btn-mint install" hidden>Install</button>
       <button type="button" id="settingsBtn" class="icon-btn" aria-label="Settings">⚙</button>
@@ -629,15 +631,15 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
         <p class="label">Learn</p>
         <div class="seg script" role="group" aria-label="Writing system">
           <button type="button" data-set="script" data-val="katakana"><span class="s-glyph" lang="ja">カ</span>Katakana</button>
-          <button type="button" data-set="script" data-val="hiragana" disabled><span class="s-glyph" lang="ja">あ</span>Hiragana<span class="soon">coming soon</span></button>
-          <button type="button" data-set="script" data-val="kanji" disabled><span class="s-glyph" lang="ja">漢</span>Kanji<span class="soon">coming soon</span></button>
+          <button type="button" data-set="script" data-val="hiragana"><span class="s-glyph" lang="ja">あ</span>Hiragana</button>
+          <button type="button" class="is-soon" data-set="script" data-val="kanji" disabled><span class="s-glyph" lang="ja">漢</span>Kanji<span class="soon">coming soon</span></button>
         </div>
       </div>
       <div class="field">
         <p class="label">Practice</p>
         <div class="seg" role="group" aria-label="Practice">
-          <button type="button" data-set="practice" data-val="kana"><span lang="ja">カ</span> Kana</button>
-          <button type="button" data-set="practice" data-val="words"><span lang="ja">ピザ</span> Words</button>
+          <button type="button" data-set="practice" data-val="kana"><span lang="ja" class="eg-kana">カ</span> Kana</button>
+          <button type="button" data-set="practice" data-val="words" id="wordsBtn"><span lang="ja">ピザ</span> Words<span class="soon">coming soon</span></button>
         </div>
       </div>
       <div class="field" id="fieldWdir">
@@ -666,8 +668,8 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
       <div class="field" id="fieldDir">
         <p class="label">Quiz me on</p>
         <div class="seg" role="group" aria-label="Quiz direction" id="dirSeg">
-          <button type="button" data-set="dir" data-val="fwd"><span lang="ja">カ</span> → ka</button>
-          <button type="button" data-set="dir" data-val="rev">ka → <span lang="ja">カ</span></button>
+          <button type="button" data-set="dir" data-val="fwd"><span lang="ja" class="eg-kana">カ</span> → ka</button>
+          <button type="button" data-set="dir" data-val="rev">ka → <span lang="ja" class="eg-kana">カ</span></button>
           <button type="button" data-set="dir" data-val="mix">🔀 Mix</button>
         </div>
       </div>
@@ -756,7 +758,7 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
       <div class="drawbox" id="drawBox" hidden>
         <div class="slots" id="slots" hidden></div>
         <div class="pad" id="pad">
-          <canvas id="padCanvas" aria-label="Drawing pad: draw the katakana here"></canvas>
+          <canvas id="padCanvas" aria-label="Drawing pad: draw the kana here"></canvas>
           <span class="pad-empty" id="padEmpty">draw here ✍️</span>
         </div>
         <div class="drawtools">
@@ -814,8 +816,13 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
 
 /* ================= data ================= */
 
-// [row id, group, "kana:romaji/alt ..."] — the first romaji is the one we show.
-const ROW_DEFS = [
+// The scripts you can learn, and the kana that stands for each one in the UI.
+const SCRIPTS = ['katakana', 'hiragana'];
+const EG = { katakana: 'カ', hiragana: 'か' };
+
+// Per script: [row id, group, "kana:romaji/alt ..."] — the first romaji is the one we show.
+const ROW_DEFS = {
+ katakana: [
   ['a', 'basic',  'ア:a イ:i ウ:u エ:e オ:o'],
   ['k', 'basic',  'カ:ka キ:ki ク:ku ケ:ke コ:ko'],
   ['s', 'basic',  'サ:sa シ:shi/si ス:su セ:se ソ:so'],
@@ -831,24 +838,47 @@ const ROW_DEFS = [
   ['d', 'voiced', 'ダ:da ヂ:ji/di/zi ヅ:zu/du デ:de ド:do'],
   ['b', 'voiced', 'バ:ba ビ:bi ブ:bu ベ:be ボ:bo'],
   ['p', 'voiced', 'パ:pa ピ:pi プ:pu ペ:pe ポ:po'],
-];
+ ],
+ hiragana: [
+  ['a', 'basic',  'あ:a い:i う:u え:e お:o'],
+  ['k', 'basic',  'か:ka き:ki く:ku け:ke こ:ko'],
+  ['s', 'basic',  'さ:sa し:shi/si す:su せ:se そ:so'],
+  ['t', 'basic',  'た:ta ち:chi/ti つ:tsu/tu て:te と:to'],
+  ['n', 'basic',  'な:na に:ni ぬ:nu ね:ne の:no'],
+  ['h', 'basic',  'は:ha ひ:hi ふ:fu/hu へ:he ほ:ho'],
+  ['m', 'basic',  'ま:ma み:mi む:mu め:me も:mo'],
+  ['y', 'basic',  'や:ya ゆ:yu よ:yo'],
+  ['r', 'basic',  'ら:ra り:ri る:ru れ:re ろ:ro'],
+  ['w', 'basic',  'わ:wa を:wo/o ん:n/nn'],
+  ['g', 'voiced', 'が:ga ぎ:gi ぐ:gu げ:ge ご:go'],
+  ['z', 'voiced', 'ざ:za じ:ji/zi ず:zu ぜ:ze ぞ:zo'],
+  ['d', 'voiced', 'だ:da ぢ:ji/di/zi づ:zu/du で:de ど:do'],
+  ['b', 'voiced', 'ば:ba び:bi ぶ:bu べ:be ぼ:bo'],
+  ['p', 'voiced', 'ぱ:pa ぴ:pi ぷ:pu ぺ:pe ぽ:po'],
+ ],
+};
 
 const KANA = {};
-const ROWS = [];
-const ALL_IDS = [];
-for (const [rowId, group, spec] of ROW_DEFS) {
-  const ids = spec.split(' ').map(token => {
-    const [kana, romaji] = token.split(':');
-    const accept = romaji.split('/');
-    KANA[kana] = { id: kana, romaji: accept[0], accept, row: rowId, group };
-    ALL_IDS.push(kana);
-    return kana;
-  });
-  ROWS.push({ id: rowId, group, ids });
+const ROWS = [];     // rows of every script: filter by .script
+const ALL_IDS = [];  // kana of every script
+const IDS = Object.fromEntries(SCRIPTS.map(sc => [sc, []]));
+for (const script of SCRIPTS) {
+  for (const [rowId, group, spec] of ROW_DEFS[script]) {
+    const ids = spec.split(' ').map(token => {
+      const [kana, romaji] = token.split(':');
+      const accept = romaji.split('/');
+      KANA[kana] = { id: kana, romaji: accept[0], accept, row: rowId, group, script };
+      ALL_IDS.push(kana);
+      IDS[script].push(kana);
+      return kana;
+    });
+    ROWS.push({ id: rowId, group, ids, script });
+  }
 }
+const rowsOf = script => ROWS.filter(r => r.script === script);
 // ヂ/ヅ sound the same as ジ/ズ, so the romaji prompt needs a hint to tell them apart.
-KANA['ヂ'].label = 'ji (di)';
-KANA['ヅ'].label = 'zu (du)';
+for (const ch of 'ヂぢ') KANA[ch].label = 'ji (di)';
+for (const ch of 'ヅづ') KANA[ch].label = 'zu (du)';
 
 // Everyday loanwords, by theme: [theme id, name, icon, "word:romaji:meaning | …"].
 // Every word uses only kana the draw pad knows: the 71 cards, small ァィゥェォッャュョ, and ー.
@@ -1056,20 +1086,27 @@ const item = id => KANA[id] || WORDS[id];
 const SMALL = { ァ: 'ア', ィ: 'イ', ゥ: 'ウ', ェ: 'エ', ォ: 'オ', ッ: 'ツ', ャ: 'ヤ', ュ: 'ユ', ョ: 'ヨ' };
 const SMALL_OF = Object.fromEntries(Object.entries(SMALL).map(([sm, big]) => [big, sm]));
 // How to name a character the draw pad saw: "シ (shi)", "small ツ", "ー (long vowel)".
+// Small kana and ー only turn up in words, which are all katakana.
+const scriptOf = ch => KANA[ch] ? KANA[ch].script : 'katakana';
 const nameOf = ch => KANA[ch] ? `${ch} (${promptText(KANA[ch])})` : SMALL[ch] ? `small ${SMALL[ch]}` : ch === 'ー' ? 'ー (long vowel)' : ch;
 
 const ALL_ACCEPT = [...new Set(ALL_IDS.flatMap(id => KANA[id].accept))];
-const ROMAJI_TO_ID = {};
-for (const id of ALL_IDS) for (const r of KANA[id].accept) if (!(r in ROMAJI_TO_ID)) ROMAJI_TO_ID[r] = id;
+const ROMAJI_TO_ID = Object.fromEntries(SCRIPTS.map(sc => [sc, {}]));
+for (const id of ALL_IDS) {
+  const map = ROMAJI_TO_ID[KANA[id].script];
+  for (const r of KANA[id].accept) if (!(r in map)) map[r] = id;
+}
 
 // Look-alike kana, used to pick tricky wrong answers.
 const LOOK_GROUPS = [
   'シツソン', 'ノメ', 'ソリ', 'クケタ', 'クワ', 'ワウフ', 'フラヲ', 'ヌメス', 'ナメ', 'チテナ',
   'コユロ', 'コヨ', 'エユ', 'ニミ', 'ニエ', 'マア', 'マム', 'セヒ', 'サセ', 'ヤセ', 'キモ',
   'ハル', 'レル', 'オホ', 'ホネ',
+  'あお', 'あめ', 'めぬ', 'ぬね', 'ねれわ', 'るろ', 'さちき', 'はほけ', 'ほま', 'よま', 'いりこ',
+  'こに', 'たな', 'うら', 'しつ', 'くへ', 'すむ',
 ];
-const DAKUTEN_BASE = 'カキクケコサシスセソタチツテトハヒフヘホ';
-const HANDAKUTEN_BASE = 'ハヒフヘホ';
+const DAKUTEN_BASE = 'カキクケコサシスセソタチツテトハヒフヘホかきくけこさしすせそたちつてとはひふへほ';
+const HANDAKUTEN_BASE = 'ハヒフヘホはひふへほ';
 const LOOK = Object.fromEntries(ALL_IDS.map(id => [id, new Set()]));
 const SIBLING = Object.fromEntries(ALL_IDS.map(id => [id, new Set()]));
 const shiftKana = (ch, n) => String.fromCodePoint(ch.codePointAt(0) + n);
@@ -1135,7 +1172,7 @@ const LINES = {
 /* ================= storage ================= */
 
 const STORE_KEY = 'katakata:v1';
-const DEFAULTS = { script: 'katakana', practice: 'kana', mode: 'tap', dir: 'fwd', count: 20, rows: ['a', 'k'], themes: ['food', 'drinks'], spell: 'show', wdir: 'draw', sound: true, vibrate: true };
+const DEFAULTS = { script: 'katakana', practice: 'kana', mode: 'tap', dir: 'fwd', count: 20, rows: { katakana: ['a', 'k'], hiragana: ['a', 'k'] }, themes: ['food', 'drinks'], spell: 'show', wdir: 'draw', sound: true, vibrate: true };
 const store = loadStore();
 
 function loadStore() {
@@ -1143,7 +1180,7 @@ function loadStore() {
   try { data = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { data = null; }
   const saved = data && typeof data.settings === 'object' ? data.settings : {};
   const s = Object.assign({}, DEFAULTS, saved);
-  if (!['katakana'].includes(s.script)) s.script = DEFAULTS.script; // hiragana and kanji: coming soon
+  if (!SCRIPTS.includes(s.script)) s.script = DEFAULTS.script;
   if (!['kana', 'words'].includes(s.practice)) s.practice = DEFAULTS.practice;
   if (!['tap', 'type', 'draw'].includes(s.mode)) s.mode = DEFAULTS.mode;
   if (!['show', 'hide'].includes(s.spell)) s.spell = DEFAULTS.spell;
@@ -1151,7 +1188,10 @@ function loadStore() {
   s.themes = Array.isArray(s.themes) ? s.themes.filter(id => THEMES.some(t => t.id === id)) : DEFAULTS.themes.slice();
   if (!['fwd', 'rev', 'mix'].includes(s.dir)) s.dir = DEFAULTS.dir;
   if (![10, 20, 30].includes(s.count)) s.count = DEFAULTS.count;
-  s.rows = Array.isArray(s.rows) ? s.rows.filter(id => ROWS.some(r => r.id === id)) : DEFAULTS.rows.slice();
+  // Rows are picked per script. Saves from before hiragana have one list: katakana's.
+  const savedRows = Array.isArray(s.rows) ? { katakana: s.rows } : s.rows && typeof s.rows === 'object' ? s.rows : {};
+  s.rows = Object.fromEntries(SCRIPTS.map(sc => [sc, Array.isArray(savedRows[sc])
+    ? savedRows[sc].filter(id => rowsOf(sc).some(r => r.id === id)) : DEFAULTS.rows[sc].slice()]));
   s.sound = s.sound !== false;
   s.vibrate = s.vibrate !== false;
   const stats = {};
@@ -1216,7 +1256,7 @@ function restartAnim(el, cls) {
 }
 
 /* ================= handwriting check ================= */
-// Offline recognizer for drawn katakana, no model or server needed. Each plain kana is
+// Offline recognizer for drawn kana, no model or server needed. Each plain kana is
 // rendered in the page's font and thinned to a 1px skeleton. A drawing is compared with
 // every skeleton two ways: how near the lines are to each other (both directions, and
 // whether they point the same way), and a blurred map of where lines of each direction are.
@@ -1233,17 +1273,31 @@ function makeRecognizer(makeCanvas, fontFamily) {
   const DIR_W = 0.9;         // cost when シツソン's long stroke goes the wrong way
   const MARK_W = 6;          // cost scale for marks in the wrong place or of the wrong shape
 
+  // Strokes in each plain kana. A drawing is only compared with kana of the script asked for,
+  // since some look the same in both (ヘ/へ, リ/り).
   const BASE_STROKES = {
+   katakana: {
     ア: 2, イ: 2, ウ: 3, エ: 3, オ: 3, カ: 2, キ: 3, ク: 2, ケ: 3, コ: 2, サ: 3, シ: 3, ス: 2, セ: 2, ソ: 2,
     タ: 3, チ: 3, ツ: 3, テ: 3, ト: 2, ナ: 2, ニ: 2, ヌ: 2, ネ: 4, ノ: 1, ハ: 2, ヒ: 2, フ: 1, ヘ: 1, ホ: 4,
     マ: 2, ミ: 3, ム: 2, メ: 2, モ: 3, ヤ: 2, ユ: 2, ヨ: 3, ラ: 2, リ: 2, ル: 2, レ: 1, ロ: 3, ワ: 2, ヲ: 3, ン: 2, ー: 1,
+   },
+   hiragana: {
+    あ: 3, い: 2, う: 2, え: 2, お: 3, か: 3, き: 4, く: 1, け: 3, こ: 2, さ: 3, し: 1, す: 2, せ: 3, そ: 1,
+    た: 4, ち: 2, つ: 1, て: 1, と: 2, な: 4, に: 3, ぬ: 2, ね: 2, の: 1, は: 3, ひ: 1, ふ: 4, へ: 1, ほ: 4,
+    ま: 3, み: 2, む: 3, め: 2, も: 3, や: 3, ゆ: 2, よ: 2, ら: 2, り: 2, る: 1, れ: 2, ろ: 1, わ: 2, を: 3, ん: 1,
+   },
   };
-  const BASES = Object.keys(BASE_STROKES);
+  const STROKES = Object.assign({}, ...Object.values(BASE_STROKES));
+  const BASES = Object.fromEntries(Object.entries(BASE_STROKES).map(([sc, counts]) => [sc, Object.keys(counts)]));
   const shift = (ch, n) => String.fromCodePoint(ch.codePointAt(0) + n);
-  // Every kana as [base, mark]: '' plain, 'd' ゛, 'h' ゜.
-  const KINDS = BASES.map(b => [b, b, '']);
-  for (const b of 'カキクケコサシスセソタチツテトハヒフヘホ') KINDS.push([shift(b, 1), b, 'd']);
-  for (const b of 'ハヒフヘホ') KINDS.push([shift(b, 2), b, 'h']);
+  // Every kana of a script as [id, base, mark]: '' plain, 'd' ゛, 'h' ゜.
+  const VOICED = { katakana: 'カキクケコサシスセソタチツテトハヒフヘホ', hiragana: 'かきくけこさしすせそたちつてとはひふへほ' };
+  const KINDS = {};
+  for (const sc of Object.keys(BASE_STROKES)) {
+    const kinds = KINDS[sc] = BASES[sc].map(b => [b, b, '']);
+    for (const b of VOICED[sc]) kinds.push([shift(b, 1), b, 'd']);
+    for (const b of VOICED[sc].slice(-5)) kinds.push([shift(b, 2), b, 'h']);
+  }
   const RISERS = new Set('シン'), FALLERS = new Set('ツソ');
 
   /* -- geometry -- */
@@ -1377,11 +1431,10 @@ function makeRecognizer(makeCanvas, fontFamily) {
   }
   const describe = pts => { const p = thinOut(fit(pts), 300); return { f: field(p), v: features(p) }; };
 
-  let templates = null;
-  function build() {
-    if (!templates) templates = Object.fromEntries(BASES.map(b => [b, describe(skeleton(b))]));
-    return templates;
-  }
+  const templates = {};
+  const template = b => templates[b] || (templates[b] = describe(skeleton(b)));
+  // Make a script's templates ahead of time, so the first Check is quick.
+  function build(script) { for (const b of BASES[script]) template(b); }
 
   /* -- drawings -- */
 
@@ -1437,11 +1490,10 @@ function makeRecognizer(makeCanvas, fontFamily) {
     return MARK_W * cost / marks.length;
   }
 
-  // Score every kana for a drawing, best first. strokes: [[{x, y}, …], …] in any units.
-  function rank(strokes) {
+  // Score every kana of a script for a drawing, best first. strokes: [[{x, y}, …], …] in any units.
+  function rank(strokes, script = 'katakana') {
     strokes = strokes.filter(s => s.length);
     if (!strokes.length) return [];
-    const T = build();
     const splits = {};   // '' / 'd' / 'h' → { base strokes, scores per base kana, extra cost }
     for (const [kind, n] of [['', 0], ['d', 2], ['h', 1]]) {
       if (n && strokes.length <= n) continue;
@@ -1450,15 +1502,15 @@ function makeRecognizer(makeCanvas, fontFamily) {
       const rises = lastStrokeRises(base);
       const extra = n ? markCost(marks, base, kind) : 0;
       const scores = {};
-      for (const b of BASES) {
-        let s = shapeScore(d, T[b]) + extra + STROKE_W * Math.min(3, Math.abs(base.length - BASE_STROKES[b]));
+      for (const b of BASES[script]) {
+        let s = shapeScore(d, template(b)) + extra + STROKE_W * Math.min(3, Math.abs(base.length - STROKES[b]));
         if (rises === true && FALLERS.has(b)) s += DIR_W;
         if (rises === false && RISERS.has(b)) s += DIR_W;
         scores[b] = s;
       }
       splits[kind] = scores;
     }
-    return KINDS.filter(([, , kind]) => splits[kind])
+    return KINDS[script].filter(([, , kind]) => splits[kind])
       .map(([id, b, kind]) => ({ id, score: splits[kind][b] }))
       .sort((a, b) => a.score - b.score);
   }
@@ -1627,18 +1679,30 @@ window.addEventListener('popstate', () => {
 
 /* ================= home ================= */
 
-const selectedPool = () => store.settings.practice === 'words'
-  ? THEMES.filter(t => store.settings.themes.includes(t.id)).flatMap(t => t.ids)
-  : ROWS.filter(r => store.settings.rows.includes(r.id)).flatMap(r => r.ids);
+// Word mode only has katakana words so far.
+const wordsOn = () => store.settings.practice === 'words' && store.settings.script === 'katakana';
+const needsRecognizer = () => store.settings.mode === 'draw' || wordsOn();
+const selectedPool = () => {
+  const s = store.settings;
+  return wordsOn()
+    ? THEMES.filter(t => s.themes.includes(t.id)).flatMap(t => t.ids)
+    : rowsOf(s.script).filter(r => s.rows[s.script].includes(r.id)).flatMap(r => r.ids);
+};
 
 function renderHome() {
-  const s = store.settings;
+  const s = store.settings, sc = s.script, eg = EG[sc];
+  const words = wordsOn();
   document.querySelectorAll('[data-set]').forEach(btn => {
     // Draw mode always goes sound → kana, so show that as the direction.
-    const val = btn.dataset.set === 'dir' && s.mode === 'draw' ? 'rev' : String(s[btn.dataset.set]);
+    const key = btn.dataset.set;
+    const val = key === 'dir' && s.mode === 'draw' ? 'rev' : key === 'practice' ? (words ? 'words' : 'kana') : String(s[key]);
     btn.setAttribute('aria-pressed', String(val === btn.dataset.val));
   });
-  const words = s.practice === 'words';
+  const wordsBtn = $('#wordsBtn');
+  wordsBtn.disabled = sc !== 'katakana';
+  wordsBtn.classList.toggle('is-soon', sc !== 'katakana');
+  document.querySelectorAll('.eg-kana').forEach(el => { el.textContent = eg; });
+  $('#logoSub').textContent = `${sc} cards`;
   $('#fieldMode').hidden = words;
   $('#fieldWdir').hidden = !words;
   $('#fieldSpell').hidden = !words || s.wdir === 'read';
@@ -1651,15 +1715,15 @@ function renderHome() {
     ? 'Word mode: you see only “pizza 🍕” and draw <span lang="ja">ピザ</span> from memory, one box per katakana.'
     : 'Word mode: you see “piza · pizza 🍕” and draw <span lang="ja">ピザ</span>, one box per katakana.') +
     ' Draw small <span lang="ja">ッャュョ</span> small!';
-  else if (s.mode === 'draw') hint.innerHTML = 'Draw mode: you see the sound, like “ji”, and draw the katakana.';
-  else if (s.mode === 'type' && s.dir !== 'fwd') hint.innerHTML = 'Heads up: ka → <span lang="ja">カ</span> cards are always tap-to-answer.';
+  else if (s.mode === 'draw') hint.innerHTML = `Draw mode: you see the sound, like “ji”, and draw the ${sc}.`;
+  else if (s.mode === 'type' && s.dir !== 'fwd') hint.innerHTML = `Heads up: ka → <span lang="ja">${eg}</span> cards are always tap-to-answer.`;
   else hint.innerHTML = '';
   hint.hidden = !hint.innerHTML;
   document.querySelectorAll('#dirSeg button').forEach(b => { b.disabled = s.mode === 'draw'; });
 
   const html = { basic: '', voiced: '' };
-  for (const row of ROWS) {
-    const on = s.rows.includes(row.id);
+  for (const row of rowsOf(sc)) {
+    const on = s.rows[sc].includes(row.id);
     const cells = row.ids.map(id => {
       const m = mastery(id);
       return `<span class="cell"${m >= 0 ? ` data-m="${m}"` : ''}><span class="k" lang="ja">${id}</span><span class="r">${KANA[id].romaji}</span></span>`;
@@ -1670,9 +1734,9 @@ function renderHome() {
   $('#rowsBasic').innerHTML = html.basic;
   $('#rowsVoiced').innerHTML = html.voiced;
 
-  const seen = ALL_IDS.filter(id => mastery(id) >= 0).length;
-  const mastered = ALL_IDS.filter(id => mastery(id) === 5).length;
-  $('#summary').innerHTML = `<b>${mastered}</b> mastered · <b>${seen}</b>/${ALL_IDS.length} seen`;
+  const seen = IDS[sc].filter(id => mastery(id) >= 0).length;
+  const mastered = IDS[sc].filter(id => mastery(id) === 5).length;
+  $('#summary').innerHTML = `<b>${mastered}</b> mastered · <b>${seen}</b>/${IDS[sc].length} seen`;
 
   $('#themes').innerHTML = THEMES.map(t => {
     const on = s.themes.includes(t.id);
@@ -1701,17 +1765,18 @@ document.addEventListener('click', e => {
     const key = setBtn.dataset.set;
     store.settings[key] = key === 'count' ? Number(setBtn.dataset.val) : setBtn.dataset.val;
     saveStore();
-    if (store.settings.mode === 'draw' || store.settings.practice === 'words') warmRecognizer();
+    if (needsRecognizer()) warmRecognizer();
     renderHome();
     Sound.play('tap');
     return;
   }
   const rowBtn = e.target.closest('[data-row]');
   if (rowBtn) {
-    const rows = new Set(store.settings.rows);
+    const sc = store.settings.script;
+    const rows = new Set(store.settings.rows[sc]);
     const id = rowBtn.dataset.row;
     if (rows.has(id)) rows.delete(id); else rows.add(id);
-    store.settings.rows = ROWS.map(r => r.id).filter(r => rows.has(r));
+    store.settings.rows[sc] = rowsOf(sc).map(r => r.id).filter(r => rows.has(r));
     const hadFocus = document.activeElement === rowBtn;
     saveStore();
     renderHome();
@@ -1740,7 +1805,8 @@ document.addEventListener('click', e => {
   const quick = e.target.closest('[data-quick]');
   if (quick) {
     const q = quick.dataset.quick;
-    store.settings.rows = ROWS.filter(r => q === 'all' || r.group === q).map(r => r.id);
+    const sc = store.settings.script;
+    store.settings.rows[sc] = rowsOf(sc).filter(r => q === 'all' || r.group === q).map(r => r.id);
     saveStore();
     renderHome();
     Sound.play('tap');
@@ -1757,9 +1823,9 @@ $('#startBtn').addEventListener('click', () => {
   const pool = selectedPool();
   if (!pool.length) return;
   if (store.settings.sound) Sound.ensure();
-  if (store.settings.mode === 'draw' || store.settings.practice === 'words') warmRecognizer();
+  if (needsRecognizer()) warmRecognizer();
   history.pushState({ screen: 'quiz' }, '');
-  const units = store.settings.practice === 'words' ? cardKeys(pool, store.settings.wdir) : pool;
+  const units = wordsOn() ? cardKeys(pool, store.settings.wdir) : pool;
   startQuiz(units, store.settings.count, pool);
 });
 
@@ -1940,7 +2006,7 @@ function buildOptions(id, distractorPool) {
   }
   for (const c of shuffle(distractorPool.slice())) { if (picked.length >= 3) break; if (canAdd(c)) picked.push(c); }
   for (const c of looks) { if (picked.length >= 3) break; if (canAdd(c)) picked.push(c); }
-  for (const c of shuffle(ALL_IDS.slice())) { if (picked.length >= 3) break; if (canAdd(c)) picked.push(c); }
+  for (const c of shuffle(IDS[KANA[id].script].slice())) { if (picked.length >= 3) break; if (canAdd(c)) picked.push(c); }
   return shuffle([id, ...picked]);
 }
 
@@ -1988,7 +2054,8 @@ function renderCard() {
   card.classList.remove('good', 'bad');
   restartAnim(card, 'deal');
   const read = c.word && !c.drawing;
-  $('#cardHint').textContent = read ? 'What does this mean?' : c.drawing ? 'Draw the katakana for…' : c.dir === 'fwd' ? 'What sound is this?' : 'Find the katakana for…';
+  const sc = c.word ? 'katakana' : k.script;
+  $('#cardHint').textContent = read ? 'What does this mean?' : c.drawing ? `Draw the ${sc} for…` : c.dir === 'fwd' ? 'What sound is this?' : `Find the ${sc} for…`;
   screens.quiz.classList.toggle('drawing', c.drawing);
   screens.quiz.classList.toggle('wording', c.word && c.drawing);
   // "Hide spelling": the meaning becomes the prompt and the romaji stays hidden unless peeked at.
@@ -2096,7 +2163,7 @@ function answer(correct, info = {}) {
     const p = KANA[info.pickedId];
     oops = `<span class="oops">you picked <span lang="ja">${p.id}</span> = ${p.romaji}</span>`;
   } else if (!correct && info.typed) {
-    const tid = c.word ? null : kanaForInput(info.typed);
+    const tid = c.word ? null : kanaForInput(info.typed, k.script);
     oops = `<span class="oops">you typed “${esc(info.typed)}”${tid ? ` = <span lang="ja">${tid}</span>` : ''}</span>`;
   } else if (!correct && info.drawnId) {
     oops = `<span class="oops">looks like <span lang="ja">${esc(nameOf(info.drawnId))}</span> to me</span>`;
@@ -2198,20 +2265,23 @@ document.addEventListener('keydown', e => {
 /* -- typed answers -- */
 const input = $('#typeInput');
 const normalize = v => v.normalize('NFKC').toLowerCase().replace(/[\s'’\-.]/g, '');
-const toKatakana = str => [...str].map(ch => {
+// Hiragana sits 0x60 code points below the matching katakana, so kana typed in either
+// script counts for the card's script: か for カ, カ for か.
+const shiftRange = (str, lo, hi, by) => [...str].map(ch => {
   const cp = ch.codePointAt(0);
-  return cp >= 0x3041 && cp <= 0x3096 ? String.fromCodePoint(cp + 0x60) : ch;
+  return cp >= lo && cp <= hi ? String.fromCodePoint(cp + by) : ch;
 }).join('');
+const inScript = (str, script) => script === 'hiragana' ? shiftRange(str, 0x30A1, 0x30F6, -0x60) : shiftRange(str, 0x3041, 0x3096, 0x60);
 const isKanaText = v => /^[ぁ-ゖァ-ヺ]+$/.test(v);
-function kanaForInput(v) {
-  if (isKanaText(v)) { const kk = toKatakana(v); return KANA[kk] ? kk : null; }
-  return ROMAJI_TO_ID[v] || null;
+function kanaForInput(v, script) {
+  if (isKanaText(v)) { const kk = inScript(v, script); return KANA[kk] ? kk : null; }
+  return ROMAJI_TO_ID[script][v] || null;
 }
 function isMatch(id, v) {
   const k = KANA[id];
   if (k.accept.includes(v)) return true;
   if (isKanaText(v)) {
-    const kk = toKatakana(v);
+    const kk = inScript(v, k.script);
     return kk === id || (KANA[kk] ? overlaps(KANA[kk], k) : false);
   }
   return false;
@@ -2282,15 +2352,16 @@ function getRecognizer() {
   return recognizer;
 }
 // Build the kana templates ahead of time (once the font is in), so Check feels instant.
-let warming = false;
+const warmed = new Set();
 function warmRecognizer() {
-  if (warming) return;
-  warming = true;
+  const sc = store.settings.script;
+  if (warmed.has(sc)) return;
+  warmed.add(sc);
   const fontReady = document.fonts && document.fonts.load
-    ? document.fonts.load('500 96px "M PLUS Rounded 1c"', ALL_IDS.join('') + 'ー').catch(() => {})
+    ? document.fonts.load('500 96px "M PLUS Rounded 1c"', IDS[sc].join('') + 'ー').catch(() => {})
     : Promise.resolve();
   const idle = window.requestIdleCallback || (fn => setTimeout(fn, 200));
-  fontReady.then(() => idle(() => { try { getRecognizer().build(); } catch (e) { /* built on first Check instead */ } }));
+  fontReady.then(() => idle(() => { try { getRecognizer().build(sc); } catch (e) { /* built on first Check instead */ } }));
 }
 
 const canDraw = () => !!(quiz && quiz.card && quiz.card.drawing && quiz.phase === 'ask');
@@ -2502,7 +2573,7 @@ $('#drawSkip').addEventListener('click', () => {
 
 // Judge one drawn character. Small kana must be drawn noticeably smaller than big ones.
 function judgeChar(target, strokes, sizeMatters) {
-  const ranked = getRecognizer().rank(strokes);
+  const ranked = getRecognizer().rank(strokes, scriptOf(target));
   const big = SMALL[target] || target;
   // A near-tie with the right answer counts: the drawing could be either.
   const shapeOk = ranked[0].id === big || (ranked[1] && ranked[1].id === big && ranked[1].score - ranked[0].score < 0.4);
@@ -2725,7 +2796,7 @@ if (history.state && history.state.screen) {
   if (history.length > 1) history.back();
 }
 showHome();
-if (store.settings.mode === 'draw' || store.settings.practice === 'words') warmRecognizer();
+if (needsRecognizer()) warmRecognizer();
 })();
 </script>
 </body>
