@@ -648,6 +648,14 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
           <button type="button" data-set="practice" data-val="words" id="wordsBtn"><span lang="ja" class="eg-word">ピザ</span> Words<span class="soon">coming soon</span></button>
         </div>
       </div>
+      <div class="field" id="fieldLevel" hidden>
+        <p class="label">JLPT level</p>
+        <div class="seg" role="group" aria-label="JLPT level" id="levelSeg">
+          <button type="button" data-set="level" data-val="N5">N5<span class="soon">coming soon</span></button>
+          <button type="button" data-set="level" data-val="N4">N4<span class="soon">coming soon</span></button>
+          <button type="button" data-set="level" data-val="N3">N3<span class="soon">coming soon</span></button>
+        </div>
+      </div>
       <div class="field" id="fieldWdir">
         <p class="label">Quiz me on</p>
         <div class="seg" role="group" aria-label="Word quiz direction">
@@ -888,12 +896,15 @@ for (const script of KANA_SCRIPTS) {
 for (const ch of 'ヂぢ') KANA[ch].label = 'ji (di)';
 for (const ch of 'ヅづ') KANA[ch].label = 'zu (du)';
 
-// JLPT N5 kanji, 100 of them, by group: [group id, title, [[row id, "kanji|kanji|…"], …]].
-// Each kanji is "kanji:meanings:kun readings:on readings:strokes". The first meaning labels it on
-// its row; the rest show on cards. Kun readings are in hiragana with the okurigana in brackets,
-// on readings in katakana, and either may be empty. Kanji are quizzed on what they mean; the
-// readings show after each answer.
-const KANJI_DEFS = [
+// Kanji by JLPT level, then by group: [group id, title, [[row id, "kanji|kanji|…"], …]]. Group
+// and row ids are unique across levels. Each kanji is "kanji:meanings:kun readings:on
+// readings:strokes". The first meaning labels it on its row; the rest show on cards. Kun
+// readings are in hiragana with the okurigana in brackets, on readings in katakana, and either
+// may be empty. Kanji are quizzed on what they mean; the readings show after each answer.
+// The level picker lists every level in KANJI_LEVELS; one with no kanji yet says "coming soon".
+const KANJI_LEVELS = ['N5', 'N4', 'N3'];
+const KANJI_DEFS = {
+ N5: [
  ['k-num', 'Numbers', [
   ['num1', '一:one:ひと(つ):イチ、イツ:1|二:two:ふた(つ):ニ:2|三:three:みっ(つ):サン:3|四:four:よん、よ(つ):シ:5|五:five:いつ(つ):ゴ:4'],
   ['num2', '六:six:むっ(つ):ロク:4|七:seven:なな(つ):シチ:2|八:eight:やっ(つ):ハチ:2|九:nine:ここの(つ):キュウ、ク:2|十:ten:とお:ジュウ:2'],
@@ -933,25 +944,30 @@ const KANJI_DEFS = [
   ['adj1', '大:big:おお(きい):ダイ、タイ:3|小:small, little:ちい(さい)、こ:ショウ:3|高:tall, expensive:たか(い):コウ:10|安:cheap, safe:やす(い):アン:6|新:new:あたら(しい):シン:13'],
   ['adj2', '古:old:ふる(い):コ:5|長:long, chief:なが(い):チョウ:8|白:white:しろ:ハク:5|多:many:おお(い):タ:6|少:few, a bit:すく(ない)、すこ(し):ショウ:4'],
  ]],
-];
+ ],
+};
 const KANJI = {};
 const KANJI_IDS = [];
 const GROUP_TITLES = { basic: 'Basic', voiced: 'Voiced <span lang="ja">゛゜</span>' };
 const readingList = str => str ? str.split('、') : [];
-for (const [group, title, rows] of KANJI_DEFS) {
-  GROUP_TITLES[group] = title;
-  for (const [rowId, spec] of rows) {
-    const ids = spec.split('|').map(token => {
-      const [ch, meaning, kun, on, strokes] = token.split(':');
-      KANJI[ch] = { id: ch, meaning, short: meaning.split(', ')[0], kun: readingList(kun), on: readingList(on), strokes: +strokes, row: rowId, group, script: 'kanji' };
-      KANJI_IDS.push(ch);
-      IDS.kanji.push(ch);
-      return ch;
-    });
-    ROWS.push({ id: rowId, group, ids, script: 'kanji' });
+for (const [level, groups] of Object.entries(KANJI_DEFS)) {
+  for (const [group, title, rows] of groups) {
+    GROUP_TITLES[group] = title;
+    for (const [rowId, spec] of rows) {
+      const ids = spec.split('|').map(token => {
+        const [ch, meaning, kun, on, strokes] = token.split(':');
+        KANJI[ch] = { id: ch, meaning, short: meaning.split(', ')[0], kun: readingList(kun), on: readingList(on), strokes: +strokes, row: rowId, group, level, script: 'kanji' };
+        KANJI_IDS.push(ch);
+        IDS.kanji.push(ch);
+        return ch;
+      });
+      ROWS.push({ id: rowId, group, ids, level, script: 'kanji' });
+    }
   }
 }
 const CHAR_IDS = [...KANA_IDS, ...KANJI_IDS];  // every single-character card
+const hasLevel = level => !!KANJI_DEFS[level];
+// Every row of a script, kanji of every level included (saved picks are checked against these).
 const rowsOf = script => ROWS.filter(r => r.script === script);
 // "やま · サン": a kanji's readings, kun then on.
 const readingsOf = k => [k.kun.join('、'), k.on.join('、')].filter(Boolean).join(' · ');
@@ -1318,7 +1334,7 @@ const LINES = {
 /* ================= storage ================= */
 
 const STORE_KEY = 'katakata:v1';
-const DEFAULTS = { script: 'katakana', practice: 'kana', mode: 'tap', dir: 'fwd', count: 20, rows: { katakana: ['a', 'k'], hiragana: ['a', 'k'], kanji: ['num1', 'num2'] }, themes: { katakana: ['food', 'drinks'], hiragana: ['h-animals', 'h-food'], kanji: [] }, spell: 'show', wdir: 'draw', sound: true, vibrate: true };
+const DEFAULTS = { script: 'katakana', level: 'N5', practice: 'kana', mode: 'tap', dir: 'fwd', count: 20, rows: { katakana: ['a', 'k'], hiragana: ['a', 'k'], kanji: ['num1', 'num2'] }, themes: { katakana: ['food', 'drinks'], hiragana: ['h-animals', 'h-food'], kanji: [] }, spell: 'show', wdir: 'draw', sound: true, vibrate: true };
 const store = loadStore();
 
 function loadStore() {
@@ -1336,6 +1352,7 @@ function loadStore() {
   s.themes = Object.fromEntries(SCRIPTS.map(sc => [sc, Array.isArray(savedThemes[sc])
     ? savedThemes[sc].filter(id => themesOf(sc).some(t => t.id === id)) : DEFAULTS.themes[sc].slice()]));
   if (!['fwd', 'rev', 'mix'].includes(s.dir)) s.dir = DEFAULTS.dir;
+  if (!hasLevel(s.level)) s.level = DEFAULTS.level;
   if (![10, 20, 30].includes(s.count)) s.count = DEFAULTS.count;
   // Rows are picked per script. Saves from before hiragana have one list: katakana's.
   const savedRows = Array.isArray(s.rows) ? { katakana: s.rows } : s.rows && typeof s.rows === 'object' ? s.rows : {};
@@ -1856,11 +1873,14 @@ window.addEventListener('popstate', () => {
 const hasWords = script => THEMES.some(t => t.script === script);
 const wordsOn = () => store.settings.practice === 'words' && hasWords(store.settings.script);
 const needsRecognizer = () => store.settings.mode === 'draw' || wordsOn();
+// The rows on show: a kana script's, or the kanji of the level picked. Picks in other kanji
+// levels are kept for when you go back to them.
+const shownRows = sc => rowsOf(sc).filter(r => sc !== 'kanji' || r.level === store.settings.level);
 const selectedPool = () => {
   const s = store.settings;
   return wordsOn()
     ? themesOf(s.script).filter(t => s.themes[s.script].includes(t.id)).flatMap(t => t.ids)
-    : rowsOf(s.script).filter(r => s.rows[s.script].includes(r.id)).flatMap(r => r.ids);
+    : shownRows(s.script).filter(r => s.rows[s.script].includes(r.id)).flatMap(r => r.ids);
 };
 
 function renderHome() {
@@ -1875,6 +1895,12 @@ function renderHome() {
   const wordsBtn = $('#wordsBtn');
   wordsBtn.disabled = !hasWords(sc);
   wordsBtn.classList.toggle('is-soon', !hasWords(sc));
+  // JLPT levels: only for kanji, and a level with no kanji yet says "coming soon".
+  $('#fieldLevel').hidden = sc !== 'kanji';
+  document.querySelectorAll('#levelSeg button').forEach(b => {
+    b.disabled = !hasLevel(b.dataset.val);
+    b.classList.toggle('is-soon', b.disabled);
+  });
   for (const key of ['kana', 'sound', 'unit', 'word', 'romaji', 'meaning']) document.querySelectorAll(`.eg-${key}`).forEach(el => { el.textContent = eg[key]; });
   $('#logoSub').textContent = `${sc} cards`;
   $('#fieldMode').hidden = words;
@@ -1902,11 +1928,12 @@ function renderHome() {
 
   // Rows under a title per group: Basic and Voiced for kana, Numbers, Days, … for kanji.
   const unit = sc === 'kanji' ? 'kanji' : 'kana';
+  const rows = shownRows(sc);
   let html = '', group = null;
-  for (const row of rowsOf(sc)) {
+  for (const row of rows) {
     if (row.group !== group) {
       group = row.group;
-      const n = rowsOf(sc).filter(r => r.group === group).reduce((sum, r) => sum + r.ids.length, 0);
+      const n = rows.filter(r => r.group === group).reduce((sum, r) => sum + r.ids.length, 0);
       html += `<div class="group-title">${GROUP_TITLES[group]} <span>${n} ${unit}</span></div>`;
     }
     const on = s.rows[sc].includes(row.id);
@@ -1923,9 +1950,11 @@ function renderHome() {
   // Kanji groups have no Basic/Voiced split: just All and Clear.
   document.querySelectorAll('[data-quick="basic"], [data-quick="voiced"]').forEach(b => { b.hidden = sc === 'kanji'; });
 
-  const seen = IDS[sc].filter(id => mastery(id) >= 0).length;
-  const mastered = IDS[sc].filter(id => mastery(id) === 5).length;
-  $('#summary').innerHTML = `<b>${mastered}</b> mastered · <b>${seen}</b>/${IDS[sc].length} seen`;
+  // Progress for the rows on show: a whole kana script, or one kanji level.
+  const ids = rows.flatMap(r => r.ids);
+  const seen = ids.filter(id => mastery(id) >= 0).length;
+  const mastered = ids.filter(id => mastery(id) === 5).length;
+  $('#summary').innerHTML = `<b>${mastered}</b> mastered · <b>${seen}</b>/${ids.length} seen`;
 
   $('#themes').innerHTML = themesOf(sc).map(t => {
     const on = s.themes[sc].includes(t.id);
@@ -1997,7 +2026,10 @@ document.addEventListener('click', e => {
   if (quick) {
     const q = quick.dataset.quick;
     const sc = store.settings.script;
-    store.settings.rows[sc] = rowsOf(sc).filter(r => q === 'all' || r.group === q).map(r => r.id);
+    // Only the rows on show change: picks in other kanji levels stay as they were.
+    const shown = shownRows(sc), picked = new Set(store.settings.rows[sc]);
+    for (const r of shown) if (q === 'all' || r.group === q) picked.add(r.id); else picked.delete(r.id);
+    store.settings.rows[sc] = rowsOf(sc).map(r => r.id).filter(id => picked.has(id));
     saveStore();
     renderHome();
     Sound.play('tap');
