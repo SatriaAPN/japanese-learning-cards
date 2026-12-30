@@ -8,6 +8,7 @@ A playful flash-card app for learning katakana. It's one HTML page, with no buil
 - **Both directions:** カ → ka, ka → カ, or a mix.
 - **Pick your rows:** the 46 basic kana plus the 25 voiced ones (ガ, ザ, ダ, バ, パ).
 - **Focuses on what you miss:** cards you get wrong come back later in the same round and show up more often afterwards. Progress is saved on your device.
+- **Spaced repetition for words:** word mode schedules each word with [FSRS-6](https://github.com/open-spaced-repetition), the model behind Anki's scheduler, using its default parameters. Reading ピザ and drawing ピザ are tracked separately. FSRS estimates how likely you are to recall each card right now. A round starts with the cards you're about to forget (below 90%), mixes in up to a quarter new words, and only then reviews early. A quick answer counts as Easy and comes back later. A slow one counts as Hard and comes back sooner. Peeking at the spelling counts as not remembering it, so the word comes back later in the round. After each answer the card shows when its next review is due. Progress from before FSRS is carried over.
 - **Works offline** and installs to your home screen like an app.
 
 ## Use it on Android
