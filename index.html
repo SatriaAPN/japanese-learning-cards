@@ -2348,7 +2348,7 @@ function renderHome() {
     ? ` ⏱️ A clock times each word${readTimed && !backTimed && s.wdir === 'mix' ? ' you read' : ''}, until ` + (timedStyles.length > 1 ? 'you tap or until your first key'
       : timedStyles[0] === 'tap' ? 'you tap' : 'your first key') + (timedStyles.includes('type') ? ', and again when you pause over 1 s while typing: typing speed doesn’t count.' : '.') : '';
   if (words && sc === 'kanji' && s.wdir === 'read') hint.innerHTML = `You see ${egWord} (${eg.meaning}) and ` + (wordTap
-    ? `pick how it's read: ${egSpell}.` : `type how it's read, in romaji or kana: “nihon” or ${egSpell}.`) + ' Watch for surprises like <span lang="ja">今日 = きょう</span>.';
+    ? `pick how it's read: ${egSpell}.` : `type how it's read, in romaji or kana: “nihon” or ${egSpell}. Romaji turns into kana as you type.`) + ' Watch for surprises like <span lang="ja">今日 = きょう</span>.';
   else if (words && s.wdir === 'read') hint.innerHTML = wordTap
     ? `You see ${egWord} and pick what it means, like “${eg.meaning}”. Wrong choices often look alike, so read the whole word.${clockNote}`
     : `You see ${egWord} and type what it means in English, like “${eg.meaning}”. Small typos are OK.${clockNote}`;
@@ -2357,7 +2357,7 @@ function renderHome() {
     ? `Mixed: each word asks one way round or the other. You see ${egWord} and ${wordTap ? 'pick' : 'type'} what it means, or ` : 'You ') +
     `see “${eg.meaning} ${eg.icon}” and ` + (wstyle === 'tap'
       ? `pick ${egWord} from four words, often ones that look alike.`
-      : `type the word, in romaji or kana: “${eg.romaji}” or ${egWord}.`) + clockNote;
+      : `type the word, in romaji or kana: “${eg.romaji}” turns into ${egWord} as you type.`) + clockNote;
   else if (words) hint.innerHTML = (s.wdir === 'mix'
     ? `Mixed: some words you read and ${wordTap ? 'pick' : 'type'} the ${sc === 'kanji' ? 'reading' : 'meaning'}, some you draw.${clockNote} ` : '') + (s.spell === 'hide'
     ? `You see only “${eg.meaning} ${eg.icon}” and draw ${egWord} from memory, one box per ${sc}.`
@@ -2915,6 +2915,7 @@ function renderCard() {
     input.value = '';
     input.classList.remove('good', 'bad');
     input.maxLength = c.word || c.kanji ? 40 : 6;
+    input.lang = kanaAnswer(c) ? 'ja' : 'en';
     input.placeholder = c.kword ? 'reading…' : back ? 'romaji or kana…' : c.word ? 'type the English…' : c.kanji ? 'meaning…' : 'type romaji…';
     input.setAttribute('aria-label', c.kword ? 'Type how it is read, in romaji or kana' : back ? 'Type the word, in romaji or kana'
       : c.word || c.kanji ? 'Type the English meaning' : 'Type the romaji');
@@ -3257,10 +3258,65 @@ function romajiKana(str) {
   }
   return out;
 }
+// ⌨️ On cards whose answer is kana, romaji turns into kana as you type: shi → し, kka → っか.
+// Hepburn, like the words' own romaji: n before a vowel or y starts な, に, にゃ… (konnichiwa,
+// onna, konnyaku), while n', or n before another consonant, is ん. A katakana word turns a vowel
+// said twice into ー (koohii → コーヒー) and loanword sounds into their small kana (ti → ティ,
+// fa → ファ, wo → ウォ). Part of a sound (sh, ky, a last n) waits, as typed, for the rest.
+const LIVE_HIRA = Object.assign({}, ROMAJI_KANA, { '-': 'ー' });
+for (const [v, small] of Object.entries({ a: 'ぁ', i: 'ぃ', u: 'ぅ', e: 'ぇ', o: 'ぉ' })) LIVE_HIRA['x' + v] = LIVE_HIRA['l' + v] = small;
+for (const [r, kana] of Object.entries({ tsu: 'っ', tu: 'っ', ya: 'ゃ', yu: 'ゅ', yo: 'ょ', wa: 'ゎ' })) LIVE_HIRA['x' + r] = LIVE_HIRA['l' + r] = kana;
+Object.assign(LIVE_HIRA, {
+  she: 'しぇ', che: 'ちぇ', je: 'じぇ', ye: 'いぇ', wi: 'うぃ', we: 'うぇ', fa: 'ふぁ', fi: 'ふぃ', fe: 'ふぇ', fo: 'ふぉ', fyu: 'ふゅ',
+  va: 'ゔぁ', vi: 'ゔぃ', vu: 'ゔ', ve: 'ゔぇ', vo: 'ゔぉ', tsa: 'つぁ', tsi: 'つぃ', tse: 'つぇ', tso: 'つぉ', thi: 'てぃ', dhi: 'でぃ',
+});
+const LIVE_KATA = Object.assign({}, LIVE_HIRA, { ti: 'てぃ', di: 'でぃ', tu: 'とぅ', du: 'どぅ', wo: 'うぉ' });
+const SMALL_VOWEL = { ぁ: 'a', ぃ: 'i', ぅ: 'u', ぇ: 'e', ぉ: 'o', ゃ: 'a', ゅ: 'u', ょ: 'o' };
+// The vowel a kana ends on, for ー: カ a, しょ o; ん and っ none.
+const vowelOf = (ch, prev) => {
+  if (ch === 'ー') return prev;
+  const h = toHiragana(ch), r = SMALL_VOWEL[h] || HIRA_ROMAJI[h];
+  return r && r !== 'n' ? r.slice(-1) : '';
+};
+// done: the answer is in, so a last n is ん too.
+function liveKana(str, katakana, done = false) {
+  // ’: a phone's apostrophe.
+  const table = katakana ? LIVE_KATA : LIVE_HIRA, s = str.toLowerCase().replace(/’/g, "'");
+  let out = '', vowel = '';
+  const put = (text, v) => { out += text; vowel = v; };
+  for (let i = 0; i < s.length;) {
+    const c = s[i], next = s[i + 1] || '';
+    if (!/[a-z'\-]/.test(c)) { put(str[i], vowelOf(str[i], vowel)); i++; continue; }  // kana, or a space
+    if (c === "'") { i++; continue; }
+    if (c === 'n' && !/[aeiouy]/.test(next)) {
+      if (!next && !done) { put(str[i], ''); i++; continue; }
+      // The second n of nn, before a consonant, only closes the ん: konnbanwa.
+      if (!/[んン]$/.test(out) || next === "'") put(katakana ? 'ン' : 'ん', '');
+      i += next === "'" ? 2 : 1;
+      continue;
+    }
+    if (/[bcdfghjkmpqrstvwxyz]/.test(c) && (next === c || (c === 't' && next === 'c' && s[i + 2] === 'h'))) {
+      put(katakana ? 'ッ' : 'っ', '');
+      i++;
+      continue;
+    }
+    const len = [4, 3, 2, 1].find(n => i + n <= s.length && table[s.substr(i, n)]);
+    if (!len) { put(str[i], ''); i++; continue; }
+    const key = s.substr(i, len);
+    let kana = table[key];
+    if (katakana) kana = /^[aeiou]$/.test(key) && key === vowel ? 'ー' : inScript(kana, 'katakana');
+    put(kana, key === '-' ? vowel : key.slice(-1));
+    i += len;
+  }
+  return out;
+}
 // Readings match when they sound the same: sensei, sensee and sensē all spell せんせい, and
 // kinyoubi is きんようび however its n is read.
 const readingKey = kana => { const r = kanaRomaji(kana); return r && r.replace(/ou/g, 'oo').replace(/ei/g, 'ee'); };
 const shortVowels = key => key.replace(/([aeiou])\1+/g, '$1');
+// kinnyoubi, the way a Japanese keyboard spells きんようび, turns into きんにょうび as you type: try
+// it as kin'youbi too.
+const withNny = keys => [...keys, ...keys.filter(k => k.includes('nny')).map(k => k.replace(/nny/g, 'ny'))];
 // Does a typed reading fit this word? close: right but for a long vowel (kyo for きょう).
 // kana: what the typing spells, to show back when it's wrong. mine: readings you said count,
 // as reading keys.
@@ -3271,7 +3327,7 @@ function readingMatch(id, typed, mine = []) {
   const typedKana = v => (/[a-z]/i.test(v) ? romajiKana(v) : toHiragana(v.normalize('NFKC').replace(/\s/g, '')));
   const kana = typedKana(t);
   // nn is ん + n (onna, おんな), but also just ん (kinnyoubi for きんようび), so try both.
-  const tries = [kana, /nn/i.test(t) ? typedKana(t.replace(/nn/gi, "n'")) : null].map(k => k && readingKey(k)).filter(Boolean);
+  const tries = withNny([kana, /nn/i.test(t) ? typedKana(t.replace(/nn/gi, "n'")) : null].map(k => k && readingKey(k)).filter(Boolean));
   if (!tries.length) return { ok: false, kana };
   const keys = w.accept.map(readingKey);
   if (tries.some(key => keys.includes(key))) return { ok: true, close: false };
@@ -3317,7 +3373,7 @@ function spellingMatch(id, typed) {
   const kana = toKana(t);
   const romajiKey = v => normalize(v).replace(/ou/g, 'oo').replace(/ei/g, 'ee');
   // nn is ん + n (konnichiwa), but also just ん (konnbanwa), so try both.
-  const tries = [kana, romaji && /nn/i.test(t) ? toKana(t.replace(/nn/gi, "n'")) : null].map(k => k && readingKey(k));
+  const tries = withNny([kana, romaji && /nn/i.test(t) ? toKana(t.replace(/nn/gi, "n'")) : null].map(k => k && readingKey(k)).filter(Boolean));
   if (romaji) tries.push(romajiKey(t));
   const keysOf = o => [readingKey(toHiragana(o)), romajiKey(WORDS[o].romaji)].filter(Boolean);
   const hits = o => { const keys = keysOf(o); return tries.some(k => k && keys.includes(k)); };
@@ -3337,6 +3393,20 @@ function submitTyped(v) {
 }
 // Kana typed with a Japanese keyboard is only accepted once committed, since a flick
 // keyboard passes through か on its way to が.
+// Cards whose answer is kana: a kanji word's reading, or a kana word from its meaning. Romaji
+// typed there turns into kana: hiragana, or katakana for a katakana word.
+const kanaAnswer = c => !!c && c.typing && (c.kword || (c.word && c.dir === 'rev'));
+function liveConvert(done = false) {
+  const c = quiz && quiz.card;
+  if (!kanaAnswer(c) || quiz.phase !== 'ask') return;
+  const v = input.value, kata = WORDS[c.id].script === 'katakana';
+  // Only what's before the caret, so a fix in the middle keeps the rest as it is.
+  const at = done || input.selectionStart === null ? v.length : input.selectionStart;
+  const head = liveKana(v.slice(0, at), kata, done), out = head + v.slice(at);
+  if (out === v) return;
+  input.value = out;
+  if (document.activeElement === input) input.setSelectionRange(head.length, head.length);
+}
 function tryAutoAccept(composing) {
   const q = quiz;
   if (!q || q.phase !== 'ask' || !q.card.typing) return;
@@ -3380,18 +3450,21 @@ input.addEventListener('input', e => {
     else if (c.tKey) c.paused += Math.max(0, now - c.tKey - TYPE_GAP_MS);
     c.tKey = now;
   }
+  if (!e.isComposing) liveConvert();
   tryAutoAccept(e.isComposing);
 });
 // Time spent in another app says nothing about memory, so that card's speed isn't graded.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && quiz && quiz.card && quiz.phase === 'ask') quiz.card.away = true;
 });
-input.addEventListener('compositionend', () => tryAutoAccept(false));
+// A phone keyboard that strings letters into a word (underlined) only lets go of them here.
+input.addEventListener('compositionend', () => { liveConvert(); tryAutoAccept(false); });
 $('#typeForm').addEventListener('submit', e => {
   e.preventDefault();
   const q = quiz;
   if (!q || !q.card || !q.card.typing) return;
   if (q.phase === 'feedback') { nextCard(); return; }
+  liveConvert(true);
   if (q.card.kword) {
     const typed = input.value.trim();
     if (!typed) { restartAnim(input, 'nudge'); return; }
