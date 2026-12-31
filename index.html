@@ -357,6 +357,13 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sky); outli
   border-radius: 6px;
 }
 .card-hint { font-size: 13px; font-weight: 800; color: var(--ink-soft); margin-top: 4px; }
+/* ⏱️ Time count: runs in the card's corner until the tap or the first key, then stops */
+.clock {
+  position: absolute; top: 14px; left: 16px;
+  font-size: 13px; font-weight: 800; color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.clock.stopped { color: var(--ink); }
 .prompt { font-weight: 800; line-height: 1.2; margin: 2px 0; overflow-wrap: anywhere; }
 .prompt.is-kana { font-size: clamp(64px, min(36vw, 22dvh), 160px); }
 .prompt.is-romaji { font-size: clamp(44px, min(17vw, 12dvh), 92px); line-height: 1.5; }
@@ -557,6 +564,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sky); outli
 }
 .mchip b { font-size: 26px; }
 .mchip small { font-size: 12px; font-weight: 700; }
+/* slow ones are sky blue, apart from the mistakes */
+.mchip.is-slow { background: var(--sky); }
 .perfect-note { font-weight: 800; color: var(--ink-soft); margin: 0; }
 .results-actions { width: 100%; display: flex; flex-direction: column; gap: 14px; margin-top: auto; padding-top: 8px; }
 
@@ -663,7 +672,8 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
         </div>
       </div>
       <!-- Kana, kanji and words all ask the same way: "Quiz me on" (reading first, then writing,
-           then Mix), then "Answer by". Words add "Show me" for the ones you draw. -->
+           then Mix), then "Answer by". Kana words add "Time count" for the ones you read, and
+           words add "Show me" for the ones you draw. -->
       <div class="field" id="fieldDir">
         <p class="label">Quiz me on</p>
         <div class="seg" role="group" aria-label="Quiz me on" id="dirSeg">
@@ -701,6 +711,13 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
         <div class="seg" role="group" aria-label="Answer by">
           <button type="button" data-set="wread" data-val="tap">👆 Tap</button>
           <button type="button" data-set="wread" data-val="type">⌨️ Type</button>
+        </div>
+      </div>
+      <div class="field" id="fieldClock" hidden>
+        <p class="label">Time count</p>
+        <div class="seg" role="group" aria-label="Time count">
+          <button type="button" data-set="clock" data-val="off">Off</button>
+          <button type="button" data-set="clock" data-val="on">⏱️ On</button>
         </div>
       </div>
       <div class="field" id="fieldSpell">
@@ -772,6 +789,7 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
       </div>
       <span class="combo" id="combo" hidden></span>
       <div class="card" id="card">
+        <span class="clock" id="clock" hidden></span>
         <div class="card-hint" id="cardHint"></div>
         <div class="prompt" id="prompt"></div>
         <div class="prompt-sub" id="promptSub" hidden></div>
@@ -819,9 +837,14 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
         <p class="label">Practice these</p>
         <div class="missed-list" id="missedList"></div>
       </div>
+      <div class="panel missed" id="slowPanel" hidden>
+        <p class="label">Slow ones</p>
+        <div class="missed-list" id="slowList"></div>
+      </div>
       <p class="perfect-note" id="perfectNote" hidden>No mistakes at all. Try more rows? 🎉</p>
       <div class="results-actions">
         <button type="button" id="practiceBtn" class="btn btn-big btn-pink"></button>
+        <button type="button" id="slowBtn" class="btn btn-big btn-sky" hidden></button>
         <button type="button" id="againBtn" class="btn btn-big btn-sun">Play again ↻</button>
         <button type="button" id="homeBtn" class="btn btn-big">Home</button>
       </div>
@@ -1558,7 +1581,11 @@ const LINES = {
 /* ================= storage ================= */
 
 const STORE_KEY = 'katakata:v1';
-const DEFAULTS = { script: 'katakana', level: 'N5', practice: 'kana', mode: 'tap', dir: 'fwd', count: 20, rows: { katakana: ['a', 'k'], hiragana: ['a', 'k'], kanji: ['num1', 'num2'] }, themes: { katakana: ['food', 'drinks'], hiragana: ['h-animals', 'h-food'], kanji: ['kw-days', 'kw-people'] }, spell: 'show', wdir: 'draw', wread: 'tap', wmean: 'type', sound: true, vibrate: true };
+const DEFAULTS = { script: 'katakana', level: 'N5', practice: 'kana', mode: 'tap', dir: 'fwd', count: 20, rows: { katakana: ['a', 'k'], hiragana: ['a', 'k'], kanji: ['num1', 'num2'] }, themes: { katakana: ['food', 'drinks'], hiragana: ['h-animals', 'h-food'], kanji: ['kw-days', 'kw-people'] }, spell: 'show', wdir: 'draw', wread: 'tap', wmean: 'type', clock: 'off', sound: true, vibrate: true };
+// Your answer speed on kana word meanings (see "your speed" below): per script and answer style
+// ("katakana|tap") your last right answers, and per word and style ("ピザ|tap") its speed.
+const PACE_KEEP = 40, PACE_MIN = 10, PACE_MAX_MS = 30000;
+const PACE_STYLES = ['tap', 'type'];
 const store = loadStore();
 
 function loadStore() {
@@ -1573,6 +1600,7 @@ function loadStore() {
   if (!['draw', 'read', 'mix'].includes(s.wdir)) s.wdir = DEFAULTS.wdir;
   if (!['tap', 'type'].includes(s.wread)) s.wread = DEFAULTS.wread;
   if (!['tap', 'type'].includes(s.wmean)) s.wmean = DEFAULTS.wmean;
+  if (!['off', 'on'].includes(s.clock)) s.clock = DEFAULTS.clock;
   // Themes are picked per script too. Saves from before hiragana words have one list: katakana's.
   const savedThemes = Array.isArray(s.themes) ? { katakana: s.themes } : s.themes && typeof s.themes === 'object' ? s.themes : {};
   s.themes = Object.fromEntries(SCRIPTS.map(sc => [sc, Array.isArray(savedThemes[sc])
@@ -1626,7 +1654,23 @@ function loadStore() {
     const keep = Array.isArray(list) ? [...new Set(list.filter(a => typeof a === 'string' && a))] : [];
     if (item(id) && keep.length) answers[id] = keep;
   }
-  return { settings: s, stats, mem, answers };
+  // Speeds: [ms, kana] for your last right answers, and each word's last (t) and average (a) time
+  // over n answers.
+  const pace = { recent: {}, words: {} };
+  const obj = v => v && typeof v === 'object' ? v : {};
+  const savedPace = obj(data && data.pace);
+  for (const [key, list] of Object.entries(obj(savedPace.recent))) {
+    const [sc, style] = key.split('|');
+    if (!KANA_SCRIPTS.includes(sc) || !PACE_STYLES.includes(style) || !Array.isArray(list)) continue;
+    pace.recent[key] = list.filter(p => Array.isArray(p) && p[0] > 0 && p[0] < PACE_MAX_MS && p[1] >= 1 && p[1] <= 20)
+      .map(p => [+p[0], +p[1]]).slice(-PACE_KEEP);
+  }
+  for (const [key, v] of Object.entries(obj(savedPace.words))) {
+    const [id, style] = key.split('|');
+    if (!WORDS[id] || isKanjiWord(id) || !PACE_STYLES.includes(style) || !(v && v.t > 0 && v.a > 0)) continue;
+    pace.words[key] = { t: +v.t, a: +v.a, n: Math.max(1, v.n | 0) };
+  }
+  return { settings: s, stats, mem, answers, pace };
 }
 function saveStore() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) { /* private mode etc. */ }
@@ -2146,6 +2190,7 @@ function renderHome() {
   $('#fieldSpell').hidden = !words || s.wdir === 'read';
   $('#fieldWread').hidden = !words || sc !== 'kanji' || s.wdir === 'draw';
   $('#fieldWmean').hidden = !words || sc === 'kanji' || s.wdir === 'draw';
+  $('#fieldClock').hidden = $('#fieldWmean').hidden;
   $('#fieldDir').hidden = words;
   $('#rowsPanel').hidden = words;
   $('#themesPanel').hidden = !words;
@@ -2154,13 +2199,15 @@ function renderHome() {
   const egSpell = sc === 'kanji' ? `<span lang="ja">${eg.romaji}</span>` : eg.romaji;
   // Reading a word answers what it means (kana) or how it's read (kanji), by tap or by typing.
   const wordTap = (sc === 'kanji' ? s.wread : s.wmean) === 'tap';
+  const clockNote = words && sc !== 'kanji' && s.clock === 'on'
+    ? (wordTap ? ' ⏱️ A clock times each word you read, until you tap.' : ' ⏱️ A clock times each word you read, until your first key: typing speed doesn’t count.') : '';
   if (words && sc === 'kanji' && s.wdir === 'read') hint.innerHTML = `You see ${egWord} (${eg.meaning}) and ` + (wordTap
     ? `pick how it's read: ${egSpell}.` : `type how it's read, in romaji or kana: “nihon” or ${egSpell}.`) + ' Watch for surprises like <span lang="ja">今日 = きょう</span>.';
   else if (words && s.wdir === 'read') hint.innerHTML = wordTap
-    ? `You see ${egWord} and pick what it means, like “${eg.meaning}”. Wrong choices often look alike, so read the whole word.`
-    : `You see ${egWord} and type what it means in English, like “${eg.meaning}”. Small typos are OK.`;
+    ? `You see ${egWord} and pick what it means, like “${eg.meaning}”. Wrong choices often look alike, so read the whole word.${clockNote}`
+    : `You see ${egWord} and type what it means in English, like “${eg.meaning}”. Small typos are OK.${clockNote}`;
   else if (words) hint.innerHTML = (s.wdir === 'mix'
-    ? `Mixed: some words you read and ${wordTap ? 'pick' : 'type'} the ${sc === 'kanji' ? 'reading' : 'meaning'}, some you draw. ` : '') + (s.spell === 'hide'
+    ? `Mixed: some words you read and ${wordTap ? 'pick' : 'type'} the ${sc === 'kanji' ? 'reading' : 'meaning'}, some you draw.${clockNote} ` : '') + (s.spell === 'hide'
     ? `You see only “${eg.meaning} ${eg.icon}” and draw ${egWord} from memory, one box per ${sc}.`
     : `You see “${egSpell} · ${eg.meaning} ${eg.icon}” and draw ${egWord}, one box per ${sc}.`) +
     (sc === 'kanji' ? ' Kana parts, like the <span lang="ja">べる</span> in <span lang="ja">食べる</span>, come filled in.' : ` Draw small <span lang="ja">${eg.small}</span> small!`);
@@ -2319,10 +2366,14 @@ const FSRS = (() => {
   const clampD = d => Math.min(10, Math.max(1, d));
   const initD = g => w[4] - Math.exp(w[5] * (g - 1)) + 1;
   const recall = (days, s) => Math.pow(1 + factor * Math.max(0, days) / s, -decay);
+  // A grade can fall in between, like 3.5 for a bit quicker than Good: a first answer's stability
+  // and the Hard penalty or Easy bonus slide along with it.
+  const initS = g => { const i = Math.min(2, Math.floor(g) - 1), f = g - 1 - i; return Math.exp(Math.log(w[i]) * (1 - f) + Math.log(w[i + 1]) * f); };
+  const bonus = g => g < GOOD ? Math.pow(w[15], GOOD - g) : Math.pow(w[16], g - GOOD);
   // Days start at 4am, like Anki, so a late-night round and the next morning are different days.
   const dayOf = t => { const d = new Date(t - 4 * 36e5); return d.getFullYear() * 1e4 + d.getMonth() * 100 + d.getDate(); };
   function review(m, g, now) {
-    if (!m) return { s: w[g - 1], d: clampD(initD(g)), last: now, reps: 1, lapses: g === AGAIN ? 1 : 0 };
+    if (!m) return { s: initS(g), d: clampD(initD(g)), last: now, reps: 1, lapses: g === AGAIN ? 1 : 0 };
     let s;
     if (dayOf(m.last) === dayOf(now)) {
       // Seen again the same day: stability moves only a little, so cramming can't inflate it.
@@ -2334,8 +2385,7 @@ const FSRS = (() => {
       s = g === AGAIN
         ? Math.min(w[11] * Math.pow(m.d, -w[12]) * (Math.pow(m.s + 1, w[13]) - 1) * Math.exp(w[14] * (1 - r)),
           m.s / Math.exp(w[17] * w[18]))
-        : m.s * (1 + Math.exp(w[8]) * (11 - m.d) * Math.pow(m.s, -w[9]) * (Math.exp(w[10] * (1 - r)) - 1) *
-          (g === HARD ? w[15] : 1) * (g === EASY ? w[16] : 1));
+        : m.s * (1 + Math.exp(w[8]) * (11 - m.d) * Math.pow(m.s, -w[9]) * (Math.exp(w[10] * (1 - r)) - 1) * bonus(g));
     }
     const d = clampD(w[7] * initD(EASY) + (1 - w[7]) * (m.d - w[6] * (g - 3) * (10 - m.d) / 9));
     return { s: Math.min(36500, Math.max(0.001, s)), d, last: now, reps: m.reps + 1, lapses: m.lapses + (g === AGAIN ? 1 : 0) };
@@ -2349,19 +2399,63 @@ const recallOf = (key, now = Date.now()) => {
 };
 const isDue = (key, now) => { const r = recallOf(key, now); return r !== null && r < TARGET_R; };
 
-// How a correct answer is graded. A long think before the first key or stroke means a weak
-// memory (Hard); a quick start means a strong one (Easy).
+/* -- your speed -- */
+// A kana word's meaning, tapped or typed, is timed from when the card is shown to the tap, or to
+// the first key: how fast you type isn't how well you remember. Your usual time comes from your
+// last right answers, per script and answer style, since tapping and typing take different times.
+const timedCard = c => c.word && !c.kword && !c.drawing;
+const paceStyle = c => (c.options ? 'tap' : 'type');
+const paceBucket = c => `${WORDS[c.id].script}|${paceStyle(c)}`;
+const paceWord = c => `${c.id}|${paceStyle(c)}`;
+const thinkMs = c => (c.t1 || c.tAns) - c.t0;
+// Your usual time for a word of n kana, from samples of [ms, kana]: the log of the time grows in a
+// straight line with the word's length, as a longer word takes longer to read. The middle answer
+// sets the level, so one distracted answer can't drag it. Null until there are enough answers.
+function usualMs(samples, n) {
+  if (!samples || samples.length < PACE_MIN) return null;
+  const mean = a => a.reduce((sum, v) => sum + v, 0) / a.length;
+  const xs = samples.map(p => p[1]), ys = samples.map(p => Math.log(p[0]));
+  const mx = mean(xs), my = mean(ys);
+  const vx = mean(xs.map(x => (x - mx) ** 2));
+  // How much longer each extra kana takes: learned once word lengths vary, at most 22% a kana.
+  const b = vx >= 0.5 ? Math.min(0.2, Math.max(0, mean(xs.map((x, i) => (x - mx) * (ys[i] - my))) / vx)) : 0.08;
+  const rest = ys.map((y, i) => y - b * xs[i]).sort((p, q) => p - q);
+  const mid = rest.length >> 1;
+  return Math.exp((rest.length % 2 ? rest[mid] : (rest[mid - 1] + rest[mid]) / 2) + b * n);
+}
+// A sliding grade from your time against your usual one: your usual time is Good (3), 2.5 times
+// quicker is Easy (4), 2.5 times slower is Hard (2), and anything in between falls in between.
+const PACE_STEP = 2.5;
+const paceGrade = ratio => Math.min(EASY, Math.max(HARD, GOOD - Math.log(ratio) / Math.log(PACE_STEP)));
+// What a right answer's grade says: ⚡ quick, 👍 a bit quick, usual, 🤔 a bit slow, 🐢 slow.
+const SPEEDS = [[3.75, '⚡ quick!'], [3.25, '👍 a bit quick,'], [2.75, ''], [2.25, '🤔 a bit slow, so'], [-Infinity, '🐢 slow one, so']];
+const speedLabel = g => SPEEDS.find(([min]) => g >= min)[1];
+// A word this slow comes back once more later in the round, and lists under "Slow ones" with these.
+const SLOW_AGAIN = 2.25, SLOW_LIST = 2.75;
+function learnPace(c, ms) {
+  const list = store.pace.recent[paceBucket(c)] || (store.pace.recent[paceBucket(c)] = []);
+  list.push([ms, c.chars.length]);
+  if (list.length > PACE_KEEP) list.splice(0, list.length - PACE_KEEP);
+  const key = paceWord(c), w = store.pace.words[key];
+  store.pace.words[key] = w ? { t: ms, a: Math.round(w.a * 0.7 + ms * 0.3), n: w.n + 1 } : { t: ms, a: ms, n: 1 };
+}
+
+// How a correct answer is graded. A long think before the first key, stroke or tap means a weak
+// memory (Hard); a quick start means a strong one (Easy). usual: your usual time for this card
+// when it's a kana word's meaning and that's known yet, which grades it on a sliding scale.
 const QUICK_MS = 3000, SLOW_MS = 12000, QUICK_BOX_MS = 3500;
-function gradeOf(c, correct, info) {
+function gradeOf(c, correct, info, usual = null) {
   // Peeking at the spelling means it wasn't recalled, even if the drawing came out right.
   if (!correct || c.peeked) return AGAIN;
   if (info.overridden || info.close || c.away) return GOOD;
-  const think = (c.t1 || c.tAns) - c.t0;
+  const think = thinkMs(c);
+  // Never Easy when the answer was just on screen: a retry after a miss or a slow answer, a word
+  // drawn with its spelling shown (copied rather than recalled), or a choice tapped (spotting the
+  // answer among four is easier than recalling it, and one tap in four is a lucky guess).
+  const best = c.retried || c.spellShown || c.options ? GOOD : EASY;
+  if (usual) return Math.min(best, paceGrade(think / usual));
   if (think > SLOW_MS) return HARD;
-  // Never Easy when the answer was just on screen: a retry after a miss, a word drawn with its
-  // spelling shown (copied rather than recalled), or a choice tapped (spotting the answer among
-  // four is easier than recalling it, and one tap in four is a lucky guess).
-  if (c.retried || c.spellShown || c.options) return GOOD;
+  if (best === GOOD) return GOOD;
   if (!c.drawing) return think < QUICK_MS ? EASY : GOOD;
   return think < QUICK_MS && (c.tAns - c.t0) / c.drawChars.length < QUICK_BOX_MS ? EASY : GOOD;
 }
@@ -2397,12 +2491,13 @@ function startQuiz(pool, count, distractorPool) {
   stopQuiz();
   quiz = {
     pool: pool.slice(), count, distractorPool: distractorPool.slice(),
-    i: 0, card: null, phase: 'ask', log: [], combo: 0, best: 0, retry: [], recent: [], timer: 0,
+    i: 0, card: null, phase: 'ask', log: [], combo: 0, best: 0, retry: [], recent: [], timer: 0, clock: 0,
     words: !!WORDS[idOf(pool[0])], shown: new Set(), newCount: 0,
     // About a quarter of a round may be new words, so reviews never get crowded out.
     newCap: Math.max(2, Math.round(count / 4)),
   };
   lastRun = { pool: quiz.pool, count, distractorPool: quiz.distractorPool };
+  if (store.settings.clock === 'on') quiz.clock = setInterval(tickClock, 100);
   showScreen('quiz');
   say($('#quizBubble'), pick(LINES.hello));
   updateCombo();
@@ -2410,7 +2505,7 @@ function startQuiz(pool, count, distractorPool) {
 }
 
 function stopQuiz() {
-  if (quiz) clearTimeout(quiz.timer);
+  if (quiz) { clearTimeout(quiz.timer); clearInterval(quiz.clock); }
   quiz = null;
   const input = $('#typeInput');
   if (document.activeElement === input) input.blur();
@@ -2544,7 +2639,7 @@ function nextCard() {
     options: tapRead ? (kword ? readingOptions(id) : meaningOptions(id)) : typing || drawing ? null : buildOptions(id, q.distractorPool),
     answerKey: tapRead && kword ? WORDS[id].reading : id,
     isNew: word && !store.mem[unit], spellShown: word && drawing && s.spell !== 'hide',
-    retried: q.log.some(l => l.id === unit && (!l.correct || l.peeked)),
+    retried: q.log.some(l => l.id === unit && (!l.correct || l.peeked || l.again)),
     // Timing for the grade: t0 card shown, t1 first key or stroke, tAns answered.
     t0: Date.now(), t1: 0, tAns: 0, peeked: false, away: false,
   };
@@ -2558,8 +2653,19 @@ function setProgress(q) {
   $('#progress').setAttribute('aria-valuenow', String(pct));
 }
 
+// ⏱️ Time count: the clock on a kana word's meaning card, running until the tap or the first key.
+function tickClock() {
+  const q = quiz, c = q && q.card, el = $('#clock');
+  el.hidden = !c || store.settings.clock !== 'on' || !timedCard(c);
+  if (el.hidden) return;
+  const end = c.t1 || c.tAns || Date.now();
+  el.textContent = c.away ? '⏱ –' : `⏱ ${((end - c.t0) / 1000).toFixed(1)}`;
+  el.classList.toggle('stopped', !!(c.t1 || c.tAns));
+}
+
 function renderCard() {
   const q = quiz, c = q.card, k = item(c.id);
+  tickClock();
   $('#count').textContent = `${Math.min(q.i + 1, q.count)}/${q.count}`;
   setProgress(q);
   const card = $('#card');
@@ -2642,10 +2748,10 @@ function renderCard() {
   }
 }
 
-// Bring a card back 2–4 cards later in this round.
-function queueRetry(q, unit) {
+// Bring a card back later in this round: a miss 2–4 cards on, a slow one 4–6.
+function queueRetry(q, unit, after = 2) {
   if (q.retry.some(r => r.id === unit)) return;
-  q.retry.push({ id: unit, due: Math.min(q.count - 1, q.i + 2 + Math.floor(Math.random() * 3)) });
+  q.retry.push({ id: unit, due: Math.min(q.count - 1, q.i + after + Math.floor(Math.random() * 3)) });
 }
 
 function updateCombo(bump) {
@@ -2671,15 +2777,31 @@ function answer(correct, info = {}) {
   const c = q.card, k = item(c.id);
   q.undo = c.drawing || c.word || c.kanji ? snapshot(q) : null;
   if (!info.overridden) c.answered = info;  // what was typed, for the fix links
+  if (c.word) c.tAns = c.tAns || Date.now();
+  tickClock();
 
-  let next = '';
+  let next = '', timed = null;
   if (c.word) {
-    c.tAns = c.tAns || Date.now();
-    const g = gradeOf(c, correct, info);
+    const ms = thinkMs(c);
+    const usual = timedCard(c) ? usualMs(store.pace.recent[paceBucket(c)], c.chars.length) : null;
+    const g = gradeOf(c, correct, info, usual);
     const m = store.mem[c.unit] = FSRS.review(store.mem[c.unit], g, c.tAns);
+    // A kana word's meaning answered right and timed fairly (not counted by hand, a near miss,
+    // peeked at or left for another app) teaches the app your speed, unless the word was just on
+    // screen. A slow one comes back once more later in this round.
+    const fair = timedCard(c) && correct && !c.peeked && !info.overridden && !info.close && !c.away;
+    const before = fair ? store.pace.words[paceWord(c)] : null;
+    if (fair && !c.retried && ms < PACE_MAX_MS) learnPace(c, ms);
+    if (fair) timed = { ms, g, again: g < SLOW_AGAIN && !c.retried };
+    // ⏱️ Time count shows the seconds, and how the app is still learning your speed at first.
+    const secs = v => `${(v / 1000).toFixed(1)} s`;
+    const known = Math.min(PACE_MIN, (store.pace.recent[timedCard(c) ? paceBucket(c) : ''] || []).length);
+    const time = store.settings.clock !== 'on' || !timedCard(c) || !correct || c.peeked || info.overridden || info.close ? ''
+      : c.away ? '⏱ not timed: you left the app · '
+      : `⏱ ${secs(ms)}${before ? ` (last time ${secs(before.t)})` : ''} · ` + (usual ? '' : `learning your speed: ${known} of ${PACE_MIN} · `);
     next = !correct ? '🔁 this one comes back soon'
       : c.peeked ? '👀 you peeked, so this one comes back soon'
-      : (g === EASY ? '⚡ quick! ' : g === HARD ? '🐢 slow one, so ' : '') + `next review ${inDays(m.s)}`;
+      : time + [speedLabel(g), timed && timed.again ? 'it comes back later this round ·' : '', `next review ${inDays(m.s)}`].filter(Boolean).join(' ');
   } else {
     const st = store.stats[c.id] || (store.stats[c.id] = { seen: 0, right: 0, wrong: 0, box: 0, last: 0 });
     st.seen++;
@@ -2689,7 +2811,8 @@ function answer(correct, info = {}) {
   }
   saveStore();
 
-  q.log.push({ id: c.unit, dir: c.dir, correct, isNew: c.isNew, peeked: c.peeked });
+  q.log.push({ id: c.unit, dir: c.dir, correct, isNew: c.isNew, peeked: c.peeked,
+    ms: timed ? timed.ms : null, g: timed ? timed.g : null, again: !!(timed && timed.again) });
   q.i++;
   setProgress(q);
 
@@ -2765,6 +2888,7 @@ function answer(correct, info = {}) {
     q.best = Math.max(q.best, q.combo);
     const milestone = q.combo % 5 === 0;
     if (c.word && c.peeked) queueRetry(q, c.unit);
+    else if (timed && timed.again) queueRetry(q, c.unit, 4);
     card.classList.remove('deal');
     restartAnim(card, 'good');
     setMood(screens.quiz, milestone ? 'wow' : 'happy');
@@ -3352,6 +3476,10 @@ function snapshot(q) {
     id, stat: store.stats[id] ? Object.assign({}, store.stats[id]) : null,
     unit, mem: store.mem[unit] ? Object.assign({}, store.mem[unit]) : null,
     combo: q.combo, best: q.best, retry: q.retry.map(r => Object.assign({}, r)), i: q.i, logLen: q.log.length,
+    pace: timedCard(q.card) ? {
+      bucket: paceBucket(q.card), recent: (store.pace.recent[paceBucket(q.card)] || []).map(p => p.slice()),
+      word: paceWord(q.card), speed: store.pace.words[paceWord(q.card)] ? Object.assign({}, store.pace.words[paceWord(q.card)]) : null,
+    } : null,
   };
 }
 // A typed answer you count yourself is remembered for that word or kanji, so it counts next time
@@ -3381,6 +3509,10 @@ $('#reveal').addEventListener('click', e => {
   if (q.card.word) {
     if (u.mem) store.mem[u.unit] = u.mem; else delete store.mem[u.unit];
   } else if (u.stat) store.stats[u.id] = u.stat; else delete store.stats[u.id];
+  if (u.pace) {
+    store.pace.recent[u.pace.bucket] = u.pace.recent;
+    if (u.pace.speed) store.pace.words[u.pace.word] = u.pace.speed; else delete store.pace.words[u.pace.word];
+  }
   Object.assign(q, { combo: u.combo, best: u.best, retry: u.retry, i: u.i });
   q.log.length = u.logLen;
   q.phase = 'ask';
@@ -3406,13 +3538,29 @@ function finishQuiz() {
   lastRun.missed = missed;
   const best = q.best;
   const learned = q.log.filter(l => l.isNew).length;
+  // ⏱️ Time count: your average time on timed answers, and the words that were slow for you
+  // (slowest first, once each, leaving out ones already in "Practice these").
+  const timed = store.settings.clock === 'on' ? q.log.filter(l => l.ms !== null && l.ms !== undefined) : [];
+  const avg = timed.length ? timed.reduce((sum, l) => sum + l.ms, 0) / timed.length : 0;
+  const slow = [];
+  for (const l of timed.filter(l => l.g < SLOW_LIST && !missed.includes(l.id)).sort((a, b) => a.g - b.g)) {
+    if (!slow.some(x => x.id === l.id)) slow.push(l);
+  }
+  lastRun.slow = slow.map(l => l.id);
   stopQuiz();
 
   $('#score').innerHTML = `<div><b>${right}</b><span>/${total}</span></div>`;
   $('#stats').innerHTML =
     `<span class="stat">🎯 ${Math.round(pct * 100)}%</span>` +
     `<span class="stat">🔥 best combo ${best}</span>` +
-    (learned ? `<span class="stat">🌱 ${learned} new</span>` : '');
+    (learned ? `<span class="stat">🌱 ${learned} new</span>` : '') +
+    (timed.length ? `<span class="stat">⏱ ${(avg / 1000).toFixed(1)} s average</span>` : '');
+  $('#slowPanel').hidden = !slow.length;
+  $('#slowList').innerHTML = slow.map(l =>
+    `<span class="mchip is-word is-slow"><b lang="ja">${idOf(l.id)}</b><small>${(l.ms / 1000).toFixed(1)} s</small></span>`).join('');
+  const slowBtn = $('#slowBtn');
+  slowBtn.hidden = !slow.length;
+  slowBtn.textContent = `Practice my ${slow.length} slow one${slow.length === 1 ? '' : 's'}`;
   $('#missedPanel').hidden = !missed.length;
   $('#perfectNote').hidden = missed.length > 0;
   // A word missed both ways is one chip; "practice" still drills each way you missed it.
@@ -3438,6 +3586,10 @@ $('#practiceBtn').addEventListener('click', () => {
   const missed = lastRun.missed || [];
   if (!missed.length) return;
   replay(missed, Math.min(20, Math.max(5, missed.length * 3)));
+});
+$('#slowBtn').addEventListener('click', () => {
+  const slow = lastRun.slow || [];
+  if (slow.length) replay(slow, Math.min(20, Math.max(5, slow.length * 3)));
 });
 $('#againBtn').addEventListener('click', () => replay(lastRun.pool, lastRun.count));
 $('#homeBtn').addEventListener('click', goHome);
@@ -3477,6 +3629,7 @@ resetBtn.addEventListener('click', () => {
   store.stats = {};
   store.mem = {};
   store.answers = {};
+  store.pace = { recent: {}, words: {} };
   saveStore();
   renderHome();
   resetBtn.removeAttribute('data-armed');
@@ -3528,6 +3681,7 @@ function resync() {
   store.stats = fresh.stats;
   store.mem = fresh.mem;
   store.answers = fresh.answers;
+  store.pace = fresh.pace;
   if (!screens.home.hidden) renderHome();
 }
 window.addEventListener('storage', e => { if (e.key === STORE_KEY || e.key === null) resync(); });
