@@ -365,7 +365,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sky); outli
   border-radius: 6px;
 }
 .card-hint { font-size: 13px; font-weight: 800; color: var(--ink-soft); margin-top: 4px; }
-/* ⏱️ Time count: runs in the card's corner until the tap or the first key, then stops */
+/* ⏱️ Time count: runs in the card's corner until the tap or the first key, and while typing pauses */
 .clock {
   position: absolute; top: 14px; left: 16px;
   font-size: 13px; font-weight: 800; color: var(--ink-soft);
@@ -2245,7 +2245,7 @@ function renderNerd(s, words) {
     }
     if (draw) lines.push(['✍️', `Over ${slow} s before your first stroke is Hard. Starting in under ${quick} s and ` +
       `done in under ${QUICK_BOX_MS / 1000} s is Easy. Else Good.`]);
-    if (typed) lines.push(['⏱️', `${tapped ? 'Typed: over' : 'Over'} ${slow} s before your first key is Hard, under ${quick} s is Easy, else Good.`]);
+    if (typed) lines.push(['⏱️', `${tapped ? 'Typed: over' : 'Over'} ${slow} s of thinking is Hard, under ${quick} s is Easy, else Good. ${THINK_NOTE}`]);
     if (tapped) lines.push(['⏱️', `${typed ? 'Tapped: over' : 'Over'} ${slow} s before your tap is Hard, else Good. A tap never counts as Easy.`]);
     lines.push(['🔁', 'A miss comes back 2–4 cards later. A slow one comes back once, 4–6 cards later.']);
     lines.push(['🎨', `Colors on the rows: how long you’d remember each one, from under a day (tricky) to ` +
@@ -2269,7 +2269,7 @@ function renderNerd(s, words) {
       usual = usual || mine;
       lines.push(['⏱️', `${mix ? `${who}: your` : 'Your'} speed sets the grade. Your usual time is Good, ` +
         `${PACE_STEP}× quicker is Easy, ${PACE_STEP}× slower is Hard.` +
-        (tapS ? ' A tap never counts as Easy.' : ' Only the time to your first key counts.')]);
+        (tapS ? ' A tap never counts as Easy.' : ` ${THINK_NOTE}`)]);
       lines.push(['📊', mine
         ? `Your usual time: ${sec(mine)} for a 3-kana word (last ${samples.length} right ${tapS ? 'taps' : 'answers'}).`
         : `Still learning your speed: ${samples.length} of ${PACE_MIN} answers. Until then, over ${slow} s is Hard` +
@@ -2278,8 +2278,8 @@ function renderNerd(s, words) {
     if (read && !kword) {
       speedLines('Reading', s.wmean);
     } else if (read) {
-      lines.push(['⏱️', (mix ? 'Reading: over' : 'Over') + ` ${slow} s before your ${tap ? 'tap' : 'first key'} is Hard` +
-        (tap ? ', else Good. A tap never counts as Easy.' : `, under ${quick} s is Easy, else Good.`)]);
+      lines.push(['⏱️', (mix ? 'Reading: over' : 'Over') + ` ${slow} s ${tap ? 'before your tap' : 'of thinking'} is Hard` +
+        (tap ? ', else Good. A tap never counts as Easy.' : `, under ${quick} s is Easy, else Good. ${THINK_NOTE}`)]);
     }
     if (pickBack) {
       const tapW = wstyle === 'tap';
@@ -2346,7 +2346,7 @@ function renderHome() {
   const timedStyles = [...new Set([readTimed && s.wmean, backTimed && wstyle].filter(Boolean))];
   const clockNote = words && sc !== 'kanji' && s.clock === 'on' && timedStyles.length
     ? ` ⏱️ A clock times each word${readTimed && !backTimed && s.wdir === 'mix' ? ' you read' : ''}, until ` + (timedStyles.length > 1 ? 'you tap or until your first key'
-      : timedStyles[0] === 'tap' ? 'you tap' : 'your first key') + (timedStyles.includes('type') ? ': typing speed doesn’t count.' : '.') : '';
+      : timedStyles[0] === 'tap' ? 'you tap' : 'your first key') + (timedStyles.includes('type') ? ', and again when you pause over 1 s while typing: typing speed doesn’t count.' : '.') : '';
   if (words && sc === 'kanji' && s.wdir === 'read') hint.innerHTML = `You see ${egWord} (${eg.meaning}) and ` + (wordTap
     ? `pick how it's read: ${egSpell}.` : `type how it's read, in romaji or kana: “nihon” or ${egSpell}.`) + ' Watch for surprises like <span lang="ja">今日 = きょう</span>.';
   else if (words && s.wdir === 'read') hint.innerHTML = wordTap
@@ -2563,13 +2563,22 @@ const levelOf = key => { const m = store.mem[key]; return m ? LEVEL_DAYS.filter(
 
 /* -- your speed -- */
 // A kana word tapped or typed, either way round (ねこ → cat, or cat → ねこ), is timed from when the card is shown to the tap, or to
-// the first key: how fast you type isn't how well you remember. Your usual time comes from your
+// the first key: how fast you type isn't how well you remember. A pause while typing is thinking, though, so past the first key
+// each gap between keys (and from the last key to the answer) counts what it runs over TYPE_GAP_MS. Your usual time comes from your
 // last right answers, per script, answer style and way round, since each takes its own time.
 const timedCard = c => c.word && !c.kword && !c.drawing;
 const paceStyle = c => (c.options ? 'tap' : 'type') + (c.dir === 'rev' ? '-back' : '');
 const paceBucket = c => `${WORDS[c.id].script}|${paceStyle(c)}`;
 const paceWord = c => `${c.id}|${paceStyle(c)}`;
-const thinkMs = c => (c.t1 || c.tAns) - c.t0;
+const TYPE_GAP_MS = 1000;
+const THINK_NOTE = `Thinking is the time to your first key, plus any pause over ${TYPE_GAP_MS / 1000} s while typing: typing speed doesn’t count.`;
+// Thinking time up to now: to the first key (or stroke, for a drawing), plus pauses while typing.
+function thinkAt(c, now) {
+  if (!c.t1) return now - c.t0;
+  if (!c.tKey) return c.t1 - c.t0;
+  return c.t1 - c.t0 + c.paused + Math.max(0, now - c.tKey - TYPE_GAP_MS);
+}
+const thinkMs = c => thinkAt(c, c.tAns);
 // Your usual time for a word of n kana, from samples of [ms, kana]: the log of the time grows in a
 // straight line with the word's length, as a longer word takes longer to read. The middle answer
 // sets the level, so one distracted answer can't drag it. Null until there are enough answers.
@@ -2603,7 +2612,7 @@ function learnPace(c, ms) {
   store.pace.words[key] = w ? { t: ms, a: Math.round(w.a * 0.7 + ms * 0.3), n: w.n + 1 } : { t: ms, a: ms, n: 1 };
 }
 
-// How a correct answer is graded. A long think before the first key, stroke or tap means a weak
+// How a correct answer is graded. A long think before the first key, stroke or tap (or pausing while typing) means a weak
 // memory (Hard); a quick start means a strong one (Easy). usual: your usual time for this card
 // when it's a kana word's meaning and that's known yet, which grades it on a sliding scale.
 // Otherwise these limits do, [quick, slow]: a single kana is quicker to read than a kanji's
@@ -2824,8 +2833,9 @@ function nextCard() {
     answerKey: tapRead && kword ? WORDS[id].reading : id,
     isNew: !store.mem[unit], spellShown: word && drawing && s.spell !== 'hide',
     retried: q.log.some(l => l.id === unit && (!l.correct || l.peeked || l.again)),
-    // Timing for the grade: t0 card shown, t1 first key or stroke, tAns answered.
-    t0: Date.now(), t1: 0, tAns: 0, peeked: false, away: false,
+    // Timing for the grade: t0 card shown, t1 first key or stroke, tKey last key, paused: thinking
+    // while typing, tAns answered.
+    t0: Date.now(), t1: 0, tKey: 0, paused: 0, tAns: 0, peeked: false, away: false,
   };
   q.phase = 'ask';
   renderCard();
@@ -2840,14 +2850,15 @@ function setProgress(q, answered = false) {
   $('#progress').setAttribute('aria-valuenow', String(pct));
 }
 
-// ⏱️ Time count: the clock on a kana word tapped or typed, running until the tap or the first key.
+// ⏱️ Time count: the clock on a kana word tapped or typed, running until the tap or the first key,
+// and again whenever typing pauses for over TYPE_GAP_MS.
 function tickClock() {
   const q = quiz, c = q && q.card, el = $('#clock');
   el.hidden = !c || store.settings.clock !== 'on' || !timedCard(c);
   if (el.hidden) return;
-  const end = c.t1 || c.tAns || Date.now();
-  el.textContent = c.away ? '⏱ –' : `⏱ ${((end - c.t0) / 1000).toFixed(1)}`;
-  el.classList.toggle('stopped', !!(c.t1 || c.tAns));
+  const now = c.tAns || Date.now();
+  el.textContent = c.away ? '⏱ –' : `⏱ ${(thinkAt(c, now) / 1000).toFixed(1)}`;
+  el.classList.toggle('stopped', !!c.tAns || (!!c.t1 && now - c.tKey <= TYPE_GAP_MS));
 }
 
 function renderCard() {
@@ -3362,7 +3373,13 @@ function tryAutoAccept(composing) {
   if (isKanaText(v) ? !composing : canAutoAccept(v)) submitTyped(v);
 }
 input.addEventListener('input', e => {
-  if (quiz && quiz.card && quiz.phase === 'ask' && !quiz.card.t1) quiz.card.t1 = Date.now();
+  const c = quiz && quiz.card;
+  if (c && quiz.phase === 'ask') {
+    const now = Date.now();
+    if (!c.t1) c.t1 = now;
+    else if (c.tKey) c.paused += Math.max(0, now - c.tKey - TYPE_GAP_MS);
+    c.tKey = now;
+  }
   tryAutoAccept(e.isComposing);
 });
 // Time spent in another app says nothing about memory, so that card's speed isn't graded.
