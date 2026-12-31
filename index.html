@@ -1629,7 +1629,8 @@ const DEFAULTS = { script: 'katakana', level: 'N5', practice: 'kana', mode: 'tap
 // Your answer speed on kana word meanings (see "your speed" below): per script and answer style
 // ("katakana|tap") your last right answers, and per word and style ("ピザ|tap") its speed.
 const PACE_KEEP = 40, PACE_MIN = 10, PACE_MAX_MS = 30000;
-const PACE_STYLES = ['tap', 'type'];
+// tap-back, type-back: a kana word picked or typed from its meaning (cat → ねこ), timed apart.
+const PACE_STYLES = ['tap', 'type', 'tap-back', 'type-back'];
 const store = loadStore();
 
 function loadStore() {
@@ -2259,18 +2260,23 @@ function renderNerd(s, words) {
       (mix && draw ? ' Reading and drawing it count apart.' : pickBack ? ' Reading it either way counts apart from drawing it.' : '')]);
     lines.push(['📅', `Next up: words you’re about to forget (recall under ${TARGET_R * 100}%), weakest first. ` +
       `New words: about ${newCap} ${per}, more if nothing needs review.`]);
-    // Reading a kana word is graded by your speed, once the app knows it.
+    // A kana word tapped or typed, either way round, is graded by your speed once the app knows it.
     let usual = null;
-    if (read && !kword) {
-      const samples = store.pace.recent[`${sc}|${s.wmean}`] || [];
-      usual = usualMs(samples, 3);
-      lines.push(['⏱️', `${mix ? 'Reading: your' : 'Your'} speed sets the grade. Your usual time is Good, ` +
+    const speedLines = (who, style) => {
+      const tapS = style.startsWith('tap');
+      const samples = store.pace.recent[`${sc}|${style}`] || [];
+      const mine = usualMs(samples, 3);
+      usual = usual || mine;
+      lines.push(['⏱️', `${mix ? `${who}: your` : 'Your'} speed sets the grade. Your usual time is Good, ` +
         `${PACE_STEP}× quicker is Easy, ${PACE_STEP}× slower is Hard.` +
-        (tap ? ' A tap never counts as Easy.' : ' Only the time to your first key counts.')]);
-      lines.push(['📊', usual
-        ? `Your usual time: ${sec(usual)} for a 3-kana word (last ${samples.length} right ${tap ? 'taps' : 'answers'}).`
+        (tapS ? ' A tap never counts as Easy.' : ' Only the time to your first key counts.')]);
+      lines.push(['📊', mine
+        ? `Your usual time: ${sec(mine)} for a 3-kana word (last ${samples.length} right ${tapS ? 'taps' : 'answers'}).`
         : `Still learning your speed: ${samples.length} of ${PACE_MIN} answers. Until then, over ${slow} s is Hard` +
-          (tap ? ', else Good.' : `, under ${quick} s is Easy.`)]);
+          (tapS ? ', else Good.' : `, under ${quick} s is Easy.`)]);
+    };
+    if (read && !kword) {
+      speedLines('Reading', s.wmean);
     } else if (read) {
       lines.push(['⏱️', (mix ? 'Reading: over' : 'Over') + ` ${slow} s before your ${tap ? 'tap' : 'first key'} is Hard` +
         (tap ? ', else Good. A tap never counts as Easy.' : `, under ${quick} s is Easy, else Good.`)]);
@@ -2278,14 +2284,14 @@ function renderNerd(s, words) {
     if (pickBack) {
       const tapW = wstyle === 'tap';
       if (tapW) lines.push(['👀', 'Up to 2 of the 3 wrong words look alike, so a glance at the first kana isn’t enough.']);
-      lines.push(['⏱️', (mix ? 'From its meaning: over' : 'Over') + ` ${slow} s before your ${tapW ? 'tap' : 'first key'} is Hard` +
-        (tapW ? ', else Good. A tap never counts as Easy.' : `, under ${quick} s is Easy, else Good. A missed long vowel counts, as Good.`)]);
+      else lines.push(['⌨️', 'A missed long vowel counts, as Good.']);
+      speedLines('From its meaning', `${wstyle}-back`);
     }
     if (draw) lines.push(['✍️', (mix ? 'Drawing: over' : 'Over') + ` ${slow} s before your first stroke is Hard` + (s.spell === 'show'
       ? ', else Good. Never Easy, as the spelling is on screen.'
       : `. Starting in under ${quick} s and drawing under ${QUICK_BOX_MS / 1000} s a box is Easy. Else Good.`)]);
     const slowX = +Math.pow(PACE_STEP, GOOD - SLOW_AGAIN).toFixed(1);
-    lines.push(['🔁', `Wrong${draw && s.spell === 'hide' ? ' or peeked' : ''} comes back 2–4 cards later.` + (read && !kword
+    lines.push(['🔁', `Wrong${draw && s.spell === 'hide' ? ' or peeked' : ''} comes back 2–4 cards later.` + ((read && !kword) || pickBack
       ? ` Slow (${usual ? `${slowX}× your usual time or more` : `over ${slow} s`}) comes back once, 4–6 cards later.` : '')]);
   }
   const after = g => Math.round(FSRS.review({ s: 5, d: 5, last: 0, reps: 1, lapses: 0 }, g, 5 * DAY).s);
@@ -2326,7 +2332,9 @@ function renderHome() {
   $('#fieldWwrite').hidden = !words || sc === 'kanji' || s.wdir === 'read';
   // Mix shows both: each says which way round it's for.
   document.querySelectorAll('.lbl-dir').forEach(el => { el.hidden = s.wdir !== 'mix'; });
-  $('#fieldClock').hidden = $('#fieldWmean').hidden;
+  // ⏱️ Time count: for kana words tapped or typed, either way round.
+  const readTimed = s.wdir !== 'draw', backTimed = s.wdir !== 'read' && wstyle !== 'draw';
+  $('#fieldClock').hidden = !words || sc === 'kanji' || !(readTimed || backTimed);
   $('#fieldDir').hidden = words;
   $('#rowsPanel').hidden = words;
   $('#themesPanel').hidden = !words;
@@ -2335,8 +2343,10 @@ function renderHome() {
   const egSpell = sc === 'kanji' ? `<span lang="ja">${eg.romaji}</span>` : eg.romaji;
   // Reading a word answers what it means (kana) or how it's read (kanji), by tap or by typing.
   const wordTap = (sc === 'kanji' ? s.wread : s.wmean) === 'tap';
-  const clockNote = words && sc !== 'kanji' && s.clock === 'on'
-    ? (wordTap ? ' ⏱️ A clock times each word you read, until you tap.' : ' ⏱️ A clock times each word you read, until your first key: typing speed doesn’t count.') : '';
+  const timedStyles = [...new Set([readTimed && s.wmean, backTimed && wstyle].filter(Boolean))];
+  const clockNote = words && sc !== 'kanji' && s.clock === 'on' && timedStyles.length
+    ? ` ⏱️ A clock times each word${readTimed && !backTimed && s.wdir === 'mix' ? ' you read' : ''}, until ` + (timedStyles.length > 1 ? 'you tap or until your first key'
+      : timedStyles[0] === 'tap' ? 'you tap' : 'your first key') + (timedStyles.includes('type') ? ': typing speed doesn’t count.' : '.') : '';
   if (words && sc === 'kanji' && s.wdir === 'read') hint.innerHTML = `You see ${egWord} (${eg.meaning}) and ` + (wordTap
     ? `pick how it's read: ${egSpell}.` : `type how it's read, in romaji or kana: “nihon” or ${egSpell}.`) + ' Watch for surprises like <span lang="ja">今日 = きょう</span>.';
   else if (words && s.wdir === 'read') hint.innerHTML = wordTap
@@ -2347,7 +2357,7 @@ function renderHome() {
     ? `Mixed: each word asks one way round or the other. You see ${egWord} and ${wordTap ? 'pick' : 'type'} what it means, or ` : 'You ') +
     `see “${eg.meaning} ${eg.icon}” and ` + (wstyle === 'tap'
       ? `pick ${egWord} from four words, often ones that look alike.`
-      : `type the word, in romaji or kana: “${eg.romaji}” or ${egWord}.`) + (s.wdir === 'mix' ? clockNote : '');
+      : `type the word, in romaji or kana: “${eg.romaji}” or ${egWord}.`) + clockNote;
   else if (words) hint.innerHTML = (s.wdir === 'mix'
     ? `Mixed: some words you read and ${wordTap ? 'pick' : 'type'} the ${sc === 'kanji' ? 'reading' : 'meaning'}, some you draw.${clockNote} ` : '') + (s.spell === 'hide'
     ? `You see only “${eg.meaning} ${eg.icon}” and draw ${egWord} from memory, one box per ${sc}.`
@@ -2552,11 +2562,11 @@ const LEVEL_DAYS = [1, 3, 7, 14, 21];
 const levelOf = key => { const m = store.mem[key]; return m ? LEVEL_DAYS.filter(d => m.s >= d).length : -1; };
 
 /* -- your speed -- */
-// A kana word's meaning, tapped or typed, is timed from when the card is shown to the tap, or to
+// A kana word tapped or typed, either way round (ねこ → cat, or cat → ねこ), is timed from when the card is shown to the tap, or to
 // the first key: how fast you type isn't how well you remember. Your usual time comes from your
-// last right answers, per script and answer style, since tapping and typing take different times.
-const timedCard = c => c.word && !c.kword && !c.drawing && c.dir === 'fwd';
-const paceStyle = c => (c.options ? 'tap' : 'type');
+// last right answers, per script, answer style and way round, since each takes its own time.
+const timedCard = c => c.word && !c.kword && !c.drawing;
+const paceStyle = c => (c.options ? 'tap' : 'type') + (c.dir === 'rev' ? '-back' : '');
 const paceBucket = c => `${WORDS[c.id].script}|${paceStyle(c)}`;
 const paceWord = c => `${c.id}|${paceStyle(c)}`;
 const thinkMs = c => (c.t1 || c.tAns) - c.t0;
@@ -2830,7 +2840,7 @@ function setProgress(q, answered = false) {
   $('#progress').setAttribute('aria-valuenow', String(pct));
 }
 
-// ⏱️ Time count: the clock on a kana word's meaning card, running until the tap or the first key.
+// ⏱️ Time count: the clock on a kana word tapped or typed, running until the tap or the first key.
 function tickClock() {
   const q = quiz, c = q && q.card, el = $('#clock');
   el.hidden = !c || store.settings.clock !== 'on' || !timedCard(c);
