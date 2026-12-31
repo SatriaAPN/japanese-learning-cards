@@ -608,6 +608,8 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
 .btn-danger { background: var(--bad-soft); }
 .btn-danger[data-armed] { background: var(--bad); color: var(--on-color); }
 .small { font-size: 13px; font-weight: 700; color: var(--ink-soft); margin: 12px 0 0; }
+/* ∞ is a small glyph in most fonts: size it up to match the numbers beside it */
+.inf { display: inline-block; font-size: 1.6em; line-height: .7; vertical-align: -.08em; }
 .switch small { display: block; font-size: 12px; font-weight: 700; color: var(--ink-soft); }
 /* 🤓 nerd mode: how cards are picked and graded */
 .nerd { background: var(--surface-2); }
@@ -740,6 +742,7 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
           <button type="button" data-set="count" data-val="10">10</button>
           <button type="button" data-set="count" data-val="20">20</button>
           <button type="button" data-set="count" data-val="30">30</button>
+          <button type="button" data-set="count" data-val="0" aria-label="Endless"><span class="inf">∞</span></button>
         </div>
       </div>
       <p class="hint" id="modeHint" hidden></p>
@@ -1624,7 +1627,8 @@ function loadStore() {
     ? savedThemes[sc].filter(id => themesOf(sc).some(t => t.id === id)) : DEFAULTS.themes[sc].slice()]));
   if (!['fwd', 'rev', 'mix'].includes(s.dir)) s.dir = DEFAULTS.dir;
   if (!hasLevel(s.level)) s.level = DEFAULTS.level;
-  if (![10, 20, 30].includes(s.count)) s.count = DEFAULTS.count;
+  // 0 is ∞: an endless round, until you tap 🏁.
+  if (![10, 20, 30, 0].includes(s.count)) s.count = DEFAULTS.count;
   // Rows are picked per script. Saves from before hiragana have one list: katakana's.
   const savedRows = Array.isArray(s.rows) ? { katakana: s.rows } : s.rows && typeof s.rows === 'object' ? s.rows : {};
   s.rows = Object.fromEntries(SCRIPTS.map(sc => [sc, Array.isArray(savedRows[sc])
@@ -2203,12 +2207,12 @@ function renderNerd(s, words) {
     $('#nerdModel').textContent = 'FSRS-6';
     const read = s.wdir !== 'draw', draw = s.wdir !== 'read', mix = read && draw;
     const kword = sc === 'kanji', tap = (kword ? s.wread : s.wmean) === 'tap';
-    const newCap = Math.max(2, Math.round(s.count / 4));
+    const newCap = Math.max(2, Math.round(lapOf(s.count || Infinity) / 4));
     const slow = SLOW_MS / 1000, quick = QUICK_MS / 1000;
     lines.push(['🧠', 'Each word tracks how many days you’d remember it, and how hard it is for you.' +
       (mix ? ' Reading and drawing it count apart.' : '')]);
     lines.push(['📅', `Next up: words you’re about to forget (recall under ${TARGET_R * 100}%), weakest first. ` +
-      `New words: about ${newCap} of the ${s.count}, more if nothing needs review.`]);
+      `New words: about ${newCap} ${s.count ? `of the ${s.count}` : `in every ${LAP} cards`}, more if nothing needs review.`]);
     // Reading a kana word is graded by your speed, once the app knows it.
     let usual = null;
     if (read && !kword) {
@@ -2347,7 +2351,7 @@ function renderHome() {
   const start = $('#startBtn');
   start.disabled = n === 0;
   start.innerHTML = n
-    ? `<span lang="ja">スタート!</span><small>${s.count} cards · ${due ? `${due} due · ` : ''}${n} ${words ? 'words' : unit}</small>`
+    ? `<span lang="ja">スタート!</span><small>${s.count || '∞'} cards · ${due ? `${due} due · ` : ''}${n} ${words ? 'words' : unit}</small>`
     : words ? `Pick a theme first ↑` : `Pick a row first ↑`;
 }
 
@@ -2425,7 +2429,7 @@ $('#startBtn').addEventListener('click', () => {
   if (needsRecognizer()) warmRecognizer();
   history.pushState({ screen: 'quiz' }, '');
   const units = wordsOn() ? cardKeys(pool, store.settings.wdir) : pool;
-  startQuiz(units, store.settings.count, pool);
+  startQuiz(units, store.settings.count || Infinity, pool);
 });
 
 /* ================= word memory (FSRS-6) ================= */
@@ -2564,20 +2568,30 @@ function weightedPick(ids) {
   return ids[ids.length - 1];
 }
 
+// An endless (∞) round has a count of Infinity and goes in laps of 20 cards: the progress bar
+// fills once a lap, and new words are paced per lap.
+const LAP = 20;
+const lapOf = count => (Number.isFinite(count) ? count : LAP);
+
 // pool: kana ids, or word card keys like "ピザ|draw".
 function startQuiz(pool, count, distractorPool) {
   stopQuiz();
   quiz = {
     pool: pool.slice(), count, distractorPool: distractorPool.slice(),
     i: 0, card: null, phase: 'ask', log: [], combo: 0, best: 0, retry: [], recent: [], timer: 0, clock: 0,
-    words: !!WORDS[idOf(pool[0])], shown: new Set(), newCount: 0,
-    // About a quarter of a round may be new words, so reviews never get crowded out.
-    newCap: Math.max(2, Math.round(count / 4)),
+    words: !!WORDS[idOf(pool[0])], shown: new Set(), newAt: [],
+    // About a quarter of a round may be new words, so reviews never get crowded out. An endless
+    // round counts them per lap of 20 cards, like a round of 20.
+    newCap: Math.max(2, Math.round(lapOf(count) / 4)),
   };
   lastRun = { pool: quiz.pool, count, distractorPool: quiz.distractorPool };
   if (store.settings.clock === 'on') quiz.clock = setInterval(tickClock, 100);
+  // ∞ has no last card: the ✕ becomes 🏁, which ends the round and shows how it went.
+  const endless = !Number.isFinite(count), quit = $('#quitBtn');
+  quit.textContent = endless ? '🏁' : '✕';
+  quit.setAttribute('aria-label', endless ? 'Finish round' : 'Quit round');
   showScreen('quiz');
-  say($('#quizBubble'), pick(LINES.hello));
+  say($('#quizBubble'), endless ? ['エンドレス!', 'endoresu', 'tap 🏁 when you’re done'] : pick(LINES.hello));
   updateCombo();
   nextCard();
 }
@@ -2624,9 +2638,10 @@ function pickWordCard(q, cands) {
   }
   seen.sort((a, b) => a.r - b.r);
   const due = seen.filter(c => c.r < TARGET_R);
-  // Spread the new words through the round rather than saving them for the end.
-  const left = q.newCap - q.newCount;
-  if (fresh.length && left > 0 && (!due.length || Math.random() < left / Math.max(1, q.count - q.i))) return newCard(q, fresh);
+  // Spread the new words through the round (or lap) rather than saving them for the end.
+  const lap = lapOf(q.count), lapStart = q.i - q.i % lap;
+  const left = q.newCap - q.newAt.filter(i => i >= lapStart).length;
+  if (fresh.length && left > 0 && (!due.length || Math.random() < left / Math.max(1, lapStart + lap - q.i))) return newCard(q, fresh);
   if (due.length) return due[0].u;
   if (seen.length && seen[0].r < AHEAD_R) return seen[0].u;
   if (fresh.length) return newCard(q, fresh);
@@ -2636,7 +2651,7 @@ function newCard(q, fresh) {
   // Meet a new word one way per round: drawing ピザ makes reading it right after too easy.
   const shownIds = new Set([...q.shown].map(idOf));
   const unmet = fresh.filter(u => !shownIds.has(idOf(u)));
-  q.newCount++;
+  q.newAt.push(q.i);
   return pick(unmet.length ? unmet : fresh);
 }
 
@@ -2725,8 +2740,11 @@ function nextCard() {
   renderCard();
 }
 
-function setProgress(q) {
-  const pct = Math.round((q.i / q.count) * 100);
+// answered: just after an answer, when an endless round's lap shows full before the next starts.
+function setProgress(q, answered = false) {
+  const lap = lapOf(q.count);
+  const done = Number.isFinite(q.count) ? q.i : answered && q.i && q.i % lap === 0 ? lap : q.i % lap;
+  const pct = Math.round((done / lap) * 100);
   $('#bar').style.width = pct + '%';
   $('#progress').setAttribute('aria-valuenow', String(pct));
 }
@@ -2744,7 +2762,7 @@ function tickClock() {
 function renderCard() {
   const q = quiz, c = q.card, k = item(c.id);
   tickClock();
-  $('#count').textContent = `${Math.min(q.i + 1, q.count)}/${q.count}`;
+  $('#count').textContent = Number.isFinite(q.count) ? `${Math.min(q.i + 1, q.count)}/${q.count}` : `${q.i + 1}/∞`;
   setProgress(q);
   const card = $('#card');
   card.classList.remove('good', 'bad');
@@ -2892,7 +2910,7 @@ function answer(correct, info = {}) {
   q.log.push({ id: c.unit, dir: c.dir, correct, isNew: c.isNew, peeked: c.peeked,
     ms: timed ? timed.ms : null, g: timed ? timed.g : null, again: !!(timed && timed.again) });
   q.i++;
-  setProgress(q);
+  setProgress(q, true);
 
   // The meaning that was answered, when a word has several: "bridge" shows はし = bridge.
   const meant = c.word ? (info.hit && k.senses.find(s => s.english.includes(info.hit))) || k.senses[0] : null;
@@ -3600,7 +3618,11 @@ $('#reveal').addEventListener('click', e => {
   answer(right, Object.assign({ overridden: true }, extra));
 });
 
-$('#quitBtn').addEventListener('click', goHome);
+$('#quitBtn').addEventListener('click', () => {
+  // 🏁 ends an endless round with its results, once there's at least one answer to show.
+  if (quiz && !Number.isFinite(quiz.count) && quiz.log.length) finishQuiz();
+  else goHome();
+});
 
 /* ================= results ================= */
 
