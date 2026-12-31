@@ -1247,6 +1247,18 @@ const SPELL_NOTES = {
   おじいさん: 'a long い: おじさん is uncle', おばあさん: 'a long あ: おばさん is aunt',
   おじさん: 'a short じ: おじいさん is grandfather', おばさん: 'a short ば: おばあさん is grandmother',
 };
+// Other everyday words spelled the same. In kana alone はし is chopsticks, bridge or edge: only
+// kanji tell 箸 橋 端 apart. So any of them is a right answer, and the answer card shows them all.
+// Each is "kanji meaning/other answer/…", |-separated; katakana ones have no kanji.
+const OTHER_MEANINGS = {
+  はし: '橋 bridge 🌉|端 edge, end/tip', はな: '鼻 nose 👃', かみ: '紙 paper 📄|神 god/deity', はち: '八 eight/8',
+  かえる: '帰る to go home, to return/go back/come home/come back/get home|変える to change/alter',
+  かぜ: '風邪 a cold 🤧/common cold', あつい: '熱い hot to the touch/hot|厚い thick', にじ: '二時 two o’clock/2 o’clock',
+  あめ: '飴 candy 🍬/candies/hard candy', くも: '蜘蛛 spider 🕷️', かわ: '皮 skin, peel|革 leather', しろ: '城 castle 🏯',
+  かう: '飼う to keep a pet/keep/raise/have a pet', あう: '合う to fit, to match/suit', かく: '描く to draw, to paint/sketch',
+  ふく: '吹く to blow|拭く to wipe', そば: '側 beside, near/nearby', いま: '居間 living room/lounge', たこ: '凧 kite 🪁',
+  バス: 'bath 🛁', コート: 'court 🎾', コーン: 'cone 🍦/ice cream cone',
+};
 const themesOf = script => THEMES.filter(t => t.script === script);
 const isKanjiWord = id => !!WORDS[id] && WORDS[id].script === 'kanji';
 // Each word is two cards, scheduled apart: "ピザ|read" (see ピザ, type pizza) and "ピザ|draw".
@@ -1380,10 +1392,20 @@ const ALIASES = {
 // "Pizza 🍕" → "pizza": lower case, no accents, emoji, punctuation, spaces or a/an/the.
 const plainEnglish = str => str.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/[^a-z0-9 ]+/g, ' ').replace(/\b(a|an|the|to)\b/g, ' ').replace(/\s+/g, '');
-// A meaning like "tall, expensive" accepts either.
+// A word's meanings: its own, then any others spelled the same (はし: chopsticks, bridge, edge),
+// each with the answers that count for it. A meaning like "tall, expensive" accepts either.
+const sense = (meaning, written, extra) => ({
+  meaning, written, english: [...new Set([meaning, ...meaning.split(', '), ...extra].map(plainEnglish).filter(Boolean))],
+});
 for (const w of WORD_IDS) {
-  const extra = ALIASES[w] ? ALIASES[w].split('/') : [];
-  WORDS[w].english = [...new Set([WORDS[w].meaning, ...WORDS[w].meaning.split(', '), ...extra].map(plainEnglish).filter(Boolean))];
+  const k = WORDS[w];
+  k.senses = [sense(k.meaning, k.written || null, ALIASES[w] ? ALIASES[w].split('/') : [])];
+  for (const spec of (OTHER_MEANINGS[w] || '').split('|').filter(Boolean)) {
+    const [head, ...extra] = spec.split('/');
+    const m = /^(\S*[\u4e00-\u9fff]\S*) (.+)$/.exec(head);
+    k.senses.push(sense(m ? m[2] : head, m ? m[1] : null, extra));
+  }
+  k.english = [...new Set(k.senses.flatMap(s => s.english))];
 }
 // A kanji counts any of its meanings; accept is the same list, so look-alike choices never overlap.
 for (const id of KANJI_IDS) {
@@ -1409,17 +1431,20 @@ function editDistance(a, b) {
   return prev[b.length];
 }
 // Does a typed answer mean this word or kanji? close: accepted, but spelled a little off.
-function meaningMatch(id, typed) {
+// hit: the answer it matched. mine: answers you said count ("That's right too, count it").
+function meaningMatch(id, typed, mine = []) {
   const v = plainEnglish(typed);
   if (!v) return { ok: false };
   const forms = x => [x, x.replace(/s$/, ''), x.replace(/es$/, '')];
-  for (const a of item(id).english) {
-    if (forms(v).some(f => forms(a).includes(f))) return { ok: true, close: false };
-  }
+  const exact = list => list.find(a => forms(v).some(f => forms(a).includes(f)));
+  let hit = exact(item(id).english);
+  if (hit) return { ok: true, close: false, hit };
+  hit = exact(mine);
+  if (hit) return { ok: true, close: false, hit, mine: true };
   if (forms(v).some(f => ANSWER_OWNERS[f] && !ANSWER_OWNERS[f].includes(id))) return { ok: false };
   for (const a of item(id).english) {
     const allowed = a.length >= 8 ? 2 : a.length >= 5 ? 1 : 0;
-    if (allowed && Math.min(...forms(v).map(f => editDistance(f, a))) <= allowed) return { ok: true, close: true };
+    if (allowed && Math.min(...forms(v).map(f => editDistance(f, a))) <= allowed) return { ok: true, close: true, hit: a };
   }
   return { ok: false };
 }
@@ -1579,7 +1604,15 @@ function loadStore() {
       for (const dir of WDIRS.mix) mem[`${id}|${dir}`] = Object.assign({}, m);
     }
   }
-  return { settings: s, stats, mem };
+  // Answers you counted as right yourself, per word or kanji: plain English ("bridge"), or for a
+  // kanji word's reading, its reading key.
+  const answers = {};
+  const savedAnswers = data && data.answers && typeof data.answers === 'object' ? data.answers : {};
+  for (const [id, list] of Object.entries(savedAnswers)) {
+    const keep = Array.isArray(list) ? [...new Set(list.filter(a => typeof a === 'string' && a))] : [];
+    if (item(id) && keep.length) answers[id] = keep;
+  }
+  return { settings: s, stats, mem, answers };
 }
 function saveStore() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) { /* private mode etc. */ }
@@ -2564,12 +2597,21 @@ function updateCombo(bump) {
   if (bump && n >= 2) restartAnim(el, 'pop');
 }
 
+// 箸 chopsticks · 橋 bridge · 端 edge, end: the kanji that tell words spelled the same apart. A word
+// with no kanji of its own lists the meanings not already on the card: バス = bus, also bath.
+const noEmoji = str => str.replace(/\s*[\p{Extended_Pictographic}\uFE0F\u200D]+/gu, '').trim();
+function sensesLine(k, shown) {
+  const one = s => (s.written ? `<span lang="ja">${s.written}</span> ` : '') + esc(noEmoji(s.meaning));
+  return k.written ? k.senses.map(one).join(' · ') : 'also ' + k.senses.filter(s => s !== shown).map(one).join(' · ');
+}
+
 function answer(correct, info = {}) {
   const q = quiz;
   if (!q || q.phase !== 'ask') return;
   q.phase = 'feedback';
   const c = q.card, k = item(c.id);
   q.undo = c.drawing || c.word || c.kanji ? snapshot(q) : null;
+  if (!info.overridden) c.answered = info;  // what was typed, for the fix links
 
   let next = '';
   if (c.word) {
@@ -2592,11 +2634,13 @@ function answer(correct, info = {}) {
   q.i++;
   setProgress(q);
 
+  // The meaning that was answered, when a word has several: "bridge" shows はし = bridge.
+  const meant = c.word ? (info.hit && k.senses.find(s => s.english.includes(info.hit))) || k.senses[0] : null;
   const main = c.kword
     ? `<span lang="ja">${c.id}</span> = <span lang="ja">${k.reading}</span>` +
       (k.accept.length > 1 ? ` <small>(also <span lang="ja">${k.accept.slice(1).join('、')}</span>)</small>` : '')
     : c.word && !c.drawing
-    ? `<span lang="ja">${c.id}</span> = ${esc(k.meaning)} <small>(${k.romaji})</small>`
+    ? `<span lang="ja">${c.id}</span> = ${esc(meant.meaning)} <small>(${k.romaji})</small>`
     : c.word
     ? `<span lang="ja">${c.id}</span>${store.settings.spell === 'hide' ? ` · ${k.romaji}` : ''}`
     : c.dir === 'fwd'
@@ -2609,9 +2653,11 @@ function answer(correct, info = {}) {
     `${c.drawing ? ` · ${k.strokes} stroke${k.strokes === 1 ? '' : 's'}` : ''}</span>`
     : c.kword ? `<span class="reading parts">${c.chars.filter(ch => KANJI[ch]).map(ch =>
       `<span lang="ja">${ch}</span> ${esc(KANJI[ch].meaning.split(', ')[0])}`).join(' · ')}</span>`
-    // A kana word also shows how it's usually written (ねこ → 猫) and any spelling quirk.
-    : c.word && (k.written || SPELL_NOTES[c.id]) ? `<span class="reading parts">` +
-      [k.written ? `usually written <span lang="ja">${k.written}</span>` : '', SPELL_NOTES[c.id] ? esc(SPELL_NOTES[c.id]) : ''].filter(Boolean).join(' · ') +
+    // A kana word also shows how it's usually written (ねこ → 猫), or each kanji when other words
+    // are spelled the same, and any spelling quirk.
+    : c.word && (k.senses.length > 1 || k.written || SPELL_NOTES[c.id]) ? `<span class="reading parts">` +
+      [k.senses.length > 1 ? sensesLine(k, meant) : k.written ? `usually written <span lang="ja">${k.written}</span>` : '',
+        SPELL_NOTES[c.id] ? esc(SPELL_NOTES[c.id]) : ''].filter(Boolean).join(' · ') +
       '</span>' : '';
   const typedKanji = c.kanji && info.typed ? kanjiForMeaning(info.typed) : null;
   let oops = '';
@@ -2633,9 +2679,16 @@ function answer(correct, info = {}) {
       `${info.sizeNote ? '<br>small kana go small: about half the box' : ''}</span>`;
   }
   if (correct && info.close) oops = `<span class="oops">close enough: you typed “${esc(info.typed)}”${c.kword ? ', mind the long vowel' : ''}</span>`;
+  // Answers you counted yourself are remembered, and can be taken back.
+  if (correct && info.mine) {
+    oops = `<span class="oops">“${esc(info.typed)}” counts, as you said</span>` +
+      '<button type="button" class="fixlink" data-fix="forget">Stop counting it</button>';
+  }
+  if (info.remembered) oops = `<span class="oops">got it: “${esc(info.remembered)}” counts from now on</span>`;
+  if (info.forgot) oops = `<span class="oops">“${esc(info.forgot)}” won't count from now on</span>`;
   // Not for "mouth" on 一: that's 口's meaning, not another way to say "one".
   if ((c.word || c.kanji) && c.typing && !info.overridden && !correct && info.typed && !typedKanji) {
-    oops += `<button type="button" class="fixlink" data-fix="right">${c.kword ? 'That reading is right too, count it ✓' : 'That means the same, count it ✓'}</button>`;
+    oops += `<button type="button" class="fixlink" data-fix="right">${c.kword ? 'That reading is right too, count it ✓' : "That's right too, count it ✓"}</button>`;
   }
   if (c.drawing && !info.overridden && (correct || info.drawnId || info.drawnText)) {
     oops += correct
@@ -2811,8 +2864,9 @@ function romajiKana(str) {
 const readingKey = kana => { const r = kanaRomaji(kana); return r && r.replace(/ou/g, 'oo').replace(/ei/g, 'ee'); };
 const shortVowels = key => key.replace(/([aeiou])\1+/g, '$1');
 // Does a typed reading fit this word? close: right but for a long vowel (kyo for きょう).
-// kana: what the typing spells, to show back when it's wrong.
-function readingMatch(id, typed) {
+// kana: what the typing spells, to show back when it's wrong. mine: readings you said count,
+// as reading keys.
+function readingMatch(id, typed, mine = []) {
   const w = WORDS[id], t = typed.trim();
   if (!t) return { ok: false };
   if (t === id) return { ok: true, close: false };  // a Japanese keyboard turned it into 日本 itself
@@ -2823,6 +2877,8 @@ function readingMatch(id, typed) {
   if (!tries.length) return { ok: false, kana };
   const keys = w.accept.map(readingKey);
   if (tries.some(key => keys.includes(key))) return { ok: true, close: false };
+  const hit = tries.find(key => mine.includes(key));
+  if (hit) return { ok: true, close: false, kana, hit, mine: true };
   if (tries.some(key => keys.some(k => shortVowels(k) === shortVowels(key)))) return { ok: true, close: true };
   return { ok: false, kana };
 }
@@ -2901,17 +2957,17 @@ $('#typeForm').addEventListener('submit', e => {
   if (q.card.kword) {
     const typed = input.value.trim();
     if (!typed) { restartAnim(input, 'nudge'); return; }
-    const m = readingMatch(q.card.id, typed);
+    const m = readingMatch(q.card.id, typed, store.answers[q.card.id]);
     input.classList.add(m.ok ? 'good' : 'bad');
-    answer(m.ok, { typed, close: m.close, typedKana: m.kana });
+    answer(m.ok, { typed, close: m.close, typedKana: m.kana, hit: m.hit, mine: m.mine });
     return;
   }
   if (q.card.word || q.card.kanji) {
     const typed = input.value.trim();
     if (!typed) { restartAnim(input, 'nudge'); return; }
-    const m = meaningMatch(q.card.id, typed);
+    const m = meaningMatch(q.card.id, typed, store.answers[q.card.id]);
     input.classList.add(m.ok ? 'good' : 'bad');
-    answer(m.ok, { typed, close: m.close });
+    answer(m.ok, { typed, close: m.close, hit: m.hit, mine: m.mine });
     return;
   }
   const v = normalize(input.value);
@@ -3225,7 +3281,8 @@ $('#peekBtn').addEventListener('click', () => {
   $('#peekBtn').hidden = true;
 });
 
-// "I drew it right" / "Mark it wrong": undo the verdict, then answer again the other way.
+// "I drew it right" / "Mark it wrong" / "count it" / "Stop counting it": undo the verdict, then
+// answer again the other way.
 function snapshot(q) {
   const id = q.card.id, unit = q.card.unit;
   return {
@@ -3234,12 +3291,29 @@ function snapshot(q) {
     combo: q.combo, best: q.best, retry: q.retry.map(r => Object.assign({}, r)), i: q.i, logLen: q.log.length,
   };
 }
+// A typed answer you count yourself is remembered for that word or kanji, so it counts next time
+// too: as plain English, or for a kanji word's reading, as its reading key.
+const myKey = (c, a) => (c.kword ? a.typedKana && readingKey(a.typedKana) : plainEnglish(a.typed)) || null;
+function remember(id, key) {
+  const list = store.answers[id] || (store.answers[id] = []);
+  if (!list.includes(key)) list.push(key);
+}
+function forget(id, key) {
+  const list = (store.answers[id] || []).filter(a => a !== key);
+  if (list.length) store.answers[id] = list; else delete store.answers[id];
+}
 $('#reveal').addEventListener('click', e => {
   const btn = e.target.closest('[data-fix]');
   const q = quiz;
   if (!btn || !q || q.phase !== 'feedback' || !q.undo) return;
   const u = q.undo;
   const right = btn.dataset.fix === 'right';
+  const a = q.card.answered || {}, extra = {};
+  if (q.card.typing && a.typed) {
+    const key = btn.dataset.fix === 'forget' ? a.hit : right ? myKey(q.card, a) : null;
+    if (key && right) { remember(q.card.id, key); extra.remembered = a.typed; }
+    if (key && !right) { forget(q.card.id, key); extra.forgot = a.typed; }
+  }
   clearTimeout(q.timer);
   if (q.card.word) {
     if (u.mem) store.mem[u.unit] = u.mem; else delete store.mem[u.unit];
@@ -3249,7 +3323,8 @@ $('#reveal').addEventListener('click', e => {
   q.phase = 'ask';
   if (q.card.word && right && Draw.results) Draw.results = Draw.results.map(() => ({ ok: true }));
   if (q.card.typing) { input.classList.remove('good', 'bad'); input.classList.add(right ? 'good' : 'bad'); }
-  answer(right, { overridden: true });
+  $('#card').classList.remove('good', 'bad');  // drop the old verdict's color: red would win over green
+  answer(right, Object.assign({ overridden: true }, extra));
 });
 
 $('#quitBtn').addEventListener('click', goHome);
@@ -3338,6 +3413,7 @@ resetBtn.addEventListener('click', () => {
   clearTimeout(resetTimer);
   store.stats = {};
   store.mem = {};
+  store.answers = {};
   saveStore();
   renderHome();
   resetBtn.removeAttribute('data-armed');
@@ -3388,6 +3464,7 @@ function resync() {
   store.settings = fresh.settings;
   store.stats = fresh.stats;
   store.mem = fresh.mem;
+  store.answers = fresh.answers;
   if (!screens.home.hidden) renderHome();
 }
 window.addEventListener('storage', e => { if (e.key === STORE_KEY || e.key === null) resync(); });
