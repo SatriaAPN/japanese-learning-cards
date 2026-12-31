@@ -280,7 +280,14 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sky); outli
 .cell[data-m="4"], .swatch.m4 { background: var(--m4); }
 .cell[data-m="5"], .swatch.m5 { background: var(--m5); }
 .cell[data-m="5"]::after { content: "★"; position: absolute; top: 2px; right: 4px; font-size: 9px; }
+/* due for review: a dot in the corner */
+.cell[data-due]::before, .due-dot {
+  content: ""; width: 8px; height: 8px; flex: none;
+  border-radius: 50%; border: 1.5px solid var(--on-color); background: var(--primary);
+}
+.cell[data-due]::before { position: absolute; top: 3px; left: 3px; }
 .legend { display: flex; align-items: center; gap: 4px; margin-top: 14px; font-size: 11px; font-weight: 700; color: var(--ink-soft); }
+.legend .due-dot { margin-left: 8px; border-color: var(--line); }
 .swatch { width: 14px; height: 14px; border-radius: 4px; background: var(--cell); border: 1.5px solid var(--line); }
 .legend .grow { flex: 1; }
 
@@ -783,6 +790,7 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
       <div id="rowList"></div>
       <div class="legend" aria-hidden="true">
         <span class="swatch"></span> new
+        <span class="due-dot"></span> due
         <span class="grow"></span>
         tricky <span class="swatch m0"></span><span class="swatch m1"></span><span class="swatch m2"></span><span class="swatch m3"></span><span class="swatch m4"></span><span class="swatch m5"></span> mastered ★
       </div>
@@ -1601,6 +1609,8 @@ const LINES = {
 /* ================= storage ================= */
 
 const STORE_KEY = 'katakata:v1';
+// 2: kana and kanji are scheduled with FSRS, like words. Before that each kana or kanji had a box.
+const STORE_VERSION = 2;
 const DEFAULTS = { script: 'katakana', level: 'N5', practice: 'kana', mode: 'tap', dir: 'fwd', count: 20, rows: { katakana: ['a', 'k'], hiragana: ['a', 'k'], kanji: ['num1', 'num2'] }, themes: { katakana: ['food', 'drinks'], hiragana: ['h-animals', 'h-food'], kanji: ['kw-days', 'kw-people'] }, spell: 'show', wdir: 'draw', wread: 'tap', wmean: 'type', clock: 'off', nerd: false, sound: true, vibrate: true };
 // Your answer speed on kana word meanings (see "your speed" below): per script and answer style
 // ("katakana|tap") your last right answers, and per word and style ("ピザ|tap") its speed.
@@ -1636,6 +1646,7 @@ function loadStore() {
   s.sound = s.sound !== false;
   s.vibrate = s.vibrate !== false;
   s.nerd = s.nerd === true;
+  // The boxes kana and kanji had before FSRS. They're kept as they were, no longer updated.
   const stats = {};
   const savedStats = data && data.stats && typeof data.stats === 'object' ? data.stats : {};
   for (const id of CHAR_IDS) {
@@ -1647,27 +1658,32 @@ function loadStore() {
       };
     }
   }
+  // FSRS memory per card: a word, kana or kanji, and whether it's read or drawn ("ピザ|read").
   const mem = {};
-  if (data && data.mem && typeof data.mem === 'object') {
-    for (const [key, v] of Object.entries(data.mem)) {
-      const [id, dir] = key.split('|');
-      if (!WORDS[id] || !WDIRS.mix.includes(dir) || !v || typeof v !== 'object') continue;
-      const m = { s: +v.s, d: +v.d, last: +v.last, reps: +v.reps || 1, lapses: +v.lapses || 0 };
-      if (m.s > 0 && m.d >= 1 && m.d <= 10 && m.last > 0) mem[key] = m;
-    }
-  } else {
-    // Progress from before FSRS was a box (0–5) per word, with no direction. Seed both directions
-    // from it: a higher box means a longer-lasting memory, more misses mean a harder word. The
-    // stabilities are cautious, since five right answers in one sitting also reached box 5.
-    for (const id of WORD_IDS) {
+  // Progress from before FSRS was a box (0–5) per word, kana or kanji, with no direction. Seed
+  // both directions from it: a higher box means a longer-lasting memory, more misses mean a
+  // harder card. The stabilities are cautious, since five right answers in one sitting also
+  // reached box 5.
+  const seed = ids => {
+    for (const id of ids) {
       const v = savedStats[id];
       if (!v || !(+v.seen > 0) || !(+v.last > 0)) continue;
       const box = Math.max(0, Math.min(5, v.box | 0));
       const acc = (+v.right || 0) / +v.seen;
       const m = { s: [0.3, 0.7, 1.5, 3, 6, 12][box], d: Math.min(6.4, Math.max(2.1, 6.4 - 4.3 * acc)), last: +v.last, reps: +v.seen, lapses: +v.wrong || 0 };
-      for (const dir of WDIRS.mix) mem[`${id}|${dir}`] = Object.assign({}, m);
+      for (const dir of WDIRS.mix) if (!mem[`${id}|${dir}`]) mem[`${id}|${dir}`] = Object.assign({}, m);
     }
-  }
+  };
+  if (data && data.mem && typeof data.mem === 'object') {
+    for (const [key, v] of Object.entries(data.mem)) {
+      const [id, dir] = key.split('|');
+      if (!item(id) || !WDIRS.mix.includes(dir) || !v || typeof v !== 'object') continue;
+      const m = { s: +v.s, d: +v.d, last: +v.last, reps: +v.reps || 1, lapses: +v.lapses || 0 };
+      if (m.s > 0 && m.d >= 1 && m.d <= 10 && m.last > 0) mem[key] = m;
+    }
+  } else seed(WORD_IDS);
+  // Kana and kanji moved to FSRS in version 2 of the save.
+  if (!(data && data.v >= 2)) seed(CHAR_IDS);
   // Answers you counted as right yourself, per word or kanji: plain English ("bridge"), or for a
   // kanji word's reading, its reading key.
   const answers = {};
@@ -1692,7 +1708,7 @@ function loadStore() {
     if (!WORDS[id] || isKanjiWord(id) || !PACE_STYLES.includes(style) || !(v && v.t > 0 && v.a > 0)) continue;
     pace.words[key] = { t: +v.t, a: +v.a, n: Math.max(1, v.n | 0) };
   }
-  return { settings: s, stats, mem, answers, pace };
+  return { v: STORE_VERSION, settings: s, stats, mem, answers, pace };
 }
 function saveStore() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) { /* private mode etc. */ }
@@ -1712,7 +1728,6 @@ const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const overlaps = (a, b) => a.accept.some(r => b.accept.includes(r));
-const mastery = id => { const s = store.stats[id]; return s && s.seen ? s.box : -1; };
 // What a character stands for: its sound, or a kanji's meaning. Rows show the short form.
 const answerOf = k => k.script === 'kanji' ? k.meaning : k.romaji;
 const promptText = k => k.label || answerOf(k);
@@ -2183,6 +2198,11 @@ const selectedPool = () => {
     ? shownThemes(s.script).filter(t => s.themes[s.script].includes(t.id)).flatMap(t => t.ids)
     : shownRows(s.script).filter(r => s.rows[s.script].includes(r.id)).flatMap(r => r.ids);
 };
+// A kana or kanji is two cards, scheduled apart like a word: reading it ("カ|read": カ → ka, or
+// ka → カ by tap) and drawing it ("カ|draw"). Draw mode deals the second, tap and type the first.
+const charSkill = () => (store.settings.mode === 'draw' ? 'draw' : 'read');
+// What a round deals for the options picked: word cards like "ピザ|read", or kana and kanji cards.
+const unitsOf = pool => (wordsOn() ? cardKeys(pool, store.settings.wdir) : pool.map(id => `${id}|${charSkill()}`));
 
 // 🤓 Nerd mode: how the options picked on Home choose and grade cards, worked out from the
 // app's own numbers so it stays true if they change.
@@ -2191,28 +2211,37 @@ function renderNerd(s, words) {
   const sc = s.script, sec = ms => `${+(ms / 1000).toFixed(1)} s`;
   const ja = t => `<span lang="ja">${t}</span>`;
   const lines = [];
+  const what = words ? 'word' : sc === 'kanji' ? 'kanji' : 'kana';
+  const newCap = Math.max(2, Math.round(lapOf(s.count || Infinity) / 4));
+  const per = s.count ? `of the ${s.count}` : `in every ${LAP} cards`;
+  $('#nerdModel').textContent = 'FSRS-6';
   if (!words) {
-    const unit = sc === 'kanji' ? 'kanji' : 'kana';
-    $('#nerdModel').textContent = 'Leitner boxes';
-    lines.push(['📦', `Each ${unit} sits in a box from 0 to 5. Right: up 1. Wrong: down 2. Box 5 is ★ mastered.`]);
-    lines.push(['🎲', `Picked at random, but low boxes come up more: box 0 about ${Math.round(BOX_WEIGHT[0] / BOX_WEIGHT[5])}× as often as box 5.`]);
-    // Tap mode, and the sound → kana cards that are always tapped.
-    if (s.mode === 'tap' || (s.mode === 'type' && s.dir !== 'fwd')) {
+    const [quick, slow] = LIMITS[what].map(ms => ms / 1000), draw = s.mode === 'draw';
+    // Only カ → ka is typed: ka → カ is always tapped.
+    const typed = s.mode === 'type' && s.dir !== 'rev', tapped = s.mode === 'tap' || (s.mode === 'type' && s.dir !== 'fwd');
+    lines.push(['🧠', `Each ${what} tracks how many days you’d remember it, and how hard it is for you. ` +
+      (draw ? 'Drawing it counts apart from reading it.' : 'Reading it (either way) counts apart from drawing it.')]);
+    lines.push(['📅', `Next up: ${what} you’re about to forget (recall under ${TARGET_R * 100}%), weakest first. ` +
+      `New ${what}: about ${newCap} ${per}, more if nothing needs review. Then the rest at random, weaker ones more often.`]);
+    if (tapped) {
       const [a, b] = LOOK_EG[sc].split(' and ');
       lines.push(['👀', `Up to 2 of the 3 wrong choices look alike, like ${ja(a)} and ${ja(b)}.`]);
     }
-    lines.push(['🔁', 'A miss comes back 2–4 cards later.']);
-    lines.push(['⏱️', 'Speed doesn’t count here, only right or wrong.']);
+    if (draw) lines.push(['✍️', `Over ${slow} s before your first stroke is Hard. Starting in under ${quick} s and ` +
+      `done in under ${QUICK_BOX_MS / 1000} s is Easy. Else Good.`]);
+    if (typed) lines.push(['⏱️', `${tapped ? 'Typed: over' : 'Over'} ${slow} s before your first key is Hard, under ${quick} s is Easy, else Good.`]);
+    if (tapped) lines.push(['⏱️', `${typed ? 'Tapped: over' : 'Over'} ${slow} s before your tap is Hard, else Good. A tap never counts as Easy.`]);
+    lines.push(['🔁', 'A miss comes back 2–4 cards later. A slow one comes back once, 4–6 cards later.']);
+    lines.push(['🎨', `Colors on the rows: how long you’d remember each one, from under a day (tricky) to ` +
+      `${LEVEL_DAYS[LEVEL_DAYS.length - 1]} days or more (★). A dot means it’s due.`]);
   } else {
-    $('#nerdModel').textContent = 'FSRS-6';
     const read = s.wdir !== 'draw', draw = s.wdir !== 'read', mix = read && draw;
     const kword = sc === 'kanji', tap = (kword ? s.wread : s.wmean) === 'tap';
-    const newCap = Math.max(2, Math.round(lapOf(s.count || Infinity) / 4));
-    const slow = SLOW_MS / 1000, quick = QUICK_MS / 1000;
+    const [quick, slow] = LIMITS.word.map(ms => ms / 1000);
     lines.push(['🧠', 'Each word tracks how many days you’d remember it, and how hard it is for you.' +
       (mix ? ' Reading and drawing it count apart.' : '')]);
     lines.push(['📅', `Next up: words you’re about to forget (recall under ${TARGET_R * 100}%), weakest first. ` +
-      `New words: about ${newCap} ${s.count ? `of the ${s.count}` : `in every ${LAP} cards`}, more if nothing needs review.`]);
+      `New words: about ${newCap} ${per}, more if nothing needs review.`]);
     // Reading a kana word is graded by your speed, once the app knows it.
     let usual = null;
     if (read && !kword) {
@@ -2235,10 +2264,10 @@ function renderNerd(s, words) {
     const slowX = +Math.pow(PACE_STEP, GOOD - SLOW_AGAIN).toFixed(1);
     lines.push(['🔁', `Wrong${draw && s.spell === 'hide' ? ' or peeked' : ''} comes back 2–4 cards later.` + (read && !kword
       ? ` Slow (${usual ? `${slowX}× your usual time or more` : `over ${slow} s`}) comes back once, 4–6 cards later.` : '')]);
-    const after = g => Math.round(FSRS.review({ s: 5, d: 5, last: 0, reps: 1, lapses: 0 }, g, 5 * DAY).s);
-    lines.push(['📈', `Better grade, longer wait: a word due after 5 days next waits ${after(HARD)} (Hard), ` +
-      `${after(GOOD)} (Good) or ${after(EASY)} days (Easy).`]);
   }
+  const after = g => Math.round(FSRS.review({ s: 5, d: 5, last: 0, reps: 1, lapses: 0 }, g, 5 * DAY).s);
+  lines.push(['📈', `Better grade, longer wait: a ${what} due after 5 days next waits ${after(HARD)} (Hard), ` +
+    `${after(GOOD)} (Good) or ${after(EASY)} days (Easy).`]);
   $('#nerdList').innerHTML = lines.map(([icon, text]) => `<li><span aria-hidden="true">${icon}</span><span>${text}</span></li>`).join('');
 }
 
@@ -2303,9 +2332,12 @@ function renderHome() {
   $('#nerdPanel').hidden = !s.nerd;
   if (s.nerd) renderNerd(s, words);
 
-  // Rows under a title per group: Basic and Voiced for kana, Numbers, Days, … for kanji.
+  // Rows under a title per group: Basic and Voiced for kana, Numbers, Days, … for kanji. Each
+  // kana or kanji is colored by how long you'd remember it, drawing it in draw mode and reading it
+  // otherwise, and dotted when it's due.
   const unit = sc === 'kanji' ? 'kanji' : 'kana';
-  const rows = shownRows(sc);
+  const rows = shownRows(sc), skill = charSkill(), now = Date.now();
+  const cardOf = id => `${id}|${skill}`;
   let html = '', group = null;
   for (const row of rows) {
     if (row.group !== group) {
@@ -2315,23 +2347,25 @@ function renderHome() {
     }
     const on = s.rows[sc].includes(row.id);
     const cells = row.ids.map(id => {
-      const m = mastery(id), label = shortOf(item(id));
+      const m = levelOf(cardOf(id)), label = shortOf(item(id));
       // Long meanings (electricity, ten thousand) get a smaller label so they fit the cell.
       const size = label.length > 9 ? ' xs' : label.length > 6 ? ' s' : '';
-      return `<span class="cell"${m >= 0 ? ` data-m="${m}"` : ''}><span class="k" lang="ja">${id}</span><span class="r${size}">${esc(label)}</span></span>`;
+      return `<span class="cell"${m >= 0 ? ` data-m="${m}"` : ''}${isDue(cardOf(id), now) ? ' data-due' : ''}>` +
+        `<span class="k" lang="ja">${id}</span><span class="r${size}">${esc(label)}</span></span>`;
     }).join('');
-    const label = `Row ${row.ids.map(id => `${id} ${shortOf(item(id))}`).join(', ')}`;
+    const rowDue = row.ids.filter(id => isDue(cardOf(id), now)).length;
+    const label = `Row ${row.ids.map(id => `${id} ${shortOf(item(id))}`).join(', ')}${rowDue ? `, ${rowDue} due` : ''}`;
     html += `<button type="button" class="row" data-row="${row.id}" aria-pressed="${on}" aria-label="${label}"><span class="tick" aria-hidden="true"></span><span class="cells">${cells}</span></button>`;
   }
   $('#rowList').innerHTML = html;
   // Kanji groups have no Basic/Voiced split: just All and Clear.
   document.querySelectorAll('[data-quick="basic"], [data-quick="voiced"]').forEach(b => { b.hidden = sc === 'kanji'; });
 
-  // Progress for the rows on show: a whole kana script, or one kanji level.
-  const ids = rows.flatMap(r => r.ids);
-  const seen = ids.filter(id => mastery(id) >= 0).length;
-  const mastered = ids.filter(id => mastery(id) === 5).length;
-  $('#summary').innerHTML = `<b>${mastered}</b> mastered · <b>${seen}</b>/${ids.length} seen`;
+  // Progress for the rows on show, like the words': a whole kana script, or one kanji level.
+  const cards = rows.flatMap(r => r.ids).map(cardOf);
+  const cSeen = cards.filter(key => store.mem[key]).length;
+  const cDue = cards.filter(key => isDue(key, now)).length;
+  $('#summary').innerHTML = (cDue ? `<b>${cDue}</b> due · ` : '') + `<b>${cSeen}</b>/${cards.length} seen`;
 
   $('#themes').innerHTML = shownThemes(sc).map(t => {
     const on = s.themes[sc].includes(t.id);
@@ -2340,14 +2374,13 @@ function renderHome() {
       `<span class="t-eg" lang="ja">${t.ids.slice(0, 3).join('・')}</span></button>`;
   }).join('');
   // Word progress counts the direction(s) picked above, and only the kanji level on show.
-  const now = Date.now();
   const wIds = shownThemes(sc).flatMap(t => t.ids);
   const wSeen = wIds.filter(id => cardKeys([id], s.wdir).some(key => store.mem[key])).length;
   const wDue = cardKeys(wIds, s.wdir).filter(key => isDue(key, now)).length;
   $('#wordSummary').innerHTML = (wDue ? `<b>${wDue}</b> due · ` : '') + `<b>${wSeen}</b>/${wIds.length} seen`;
 
   const n = selectedPool().length;
-  const due = words ? cardKeys(selectedPool(), s.wdir).filter(key => isDue(key, now)).length : 0;
+  const due = unitsOf(selectedPool()).filter(key => isDue(key, now)).length;
   const start = $('#startBtn');
   start.disabled = n === 0;
   start.innerHTML = n
@@ -2428,15 +2461,15 @@ $('#startBtn').addEventListener('click', () => {
   if (store.settings.sound) Sound.ensure();
   if (needsRecognizer()) warmRecognizer();
   history.pushState({ screen: 'quiz' }, '');
-  const units = wordsOn() ? cardKeys(pool, store.settings.wdir) : pool;
-  startQuiz(units, store.settings.count || Infinity, pool);
+  startQuiz(unitsOf(pool), store.settings.count || Infinity, pool);
 });
 
-/* ================= word memory (FSRS-6) ================= */
+/* ================= memory (FSRS-6) ================= */
 
-// Word cards are scheduled with FSRS-6 (github.com/open-spaced-repetition), using its published
-// default parameters. A card remembers its stability S (days until the chance of recalling it
-// drops to 90%) and difficulty D (1–10). Each review grades it Again, Hard, Good or Easy.
+// Every card, a word, kana or kanji, read or drawn, is scheduled with FSRS-6
+// (github.com/open-spaced-repetition), using its published default parameters. A card remembers
+// its stability S (days until the chance of recalling it drops to 90%) and difficulty D (1–10).
+// Each review grades it Again, Hard, Good or Easy.
 const AGAIN = 1, HARD = 2, GOOD = 3, EASY = 4;
 const DAY = 864e5;
 const TARGET_R = 0.9;   // a card is due once its recall chance falls below this
@@ -2474,12 +2507,16 @@ const FSRS = (() => {
   }
   return { recall, review };
 })();
-// Chance of recalling a word card right now, or null if it has never been seen.
+// Chance of recalling a card right now, or null if it has never been seen.
 const recallOf = (key, now = Date.now()) => {
   const m = store.mem[key];
   return m ? FSRS.recall((now - m.last) / DAY, m.s) : null;
 };
 const isDue = (key, now) => { const r = recallOf(key, now); return r !== null && r < TARGET_R; };
+// How long a card's memory lasts, as a level for the colors on Home: 0 (tricky: under a day) to
+// 5 (★ mastered: 3 weeks or more), or -1 if it has never been seen.
+const LEVEL_DAYS = [1, 3, 7, 14, 21];
+const levelOf = key => { const m = store.mem[key]; return m ? LEVEL_DAYS.filter(d => m.s >= d).length : -1; };
 
 /* -- your speed -- */
 // A kana word's meaning, tapped or typed, is timed from when the card is shown to the tap, or to
@@ -2512,7 +2549,8 @@ const paceGrade = ratio => Math.min(EASY, Math.max(HARD, GOOD - Math.log(ratio) 
 // What a right answer's grade says: ⚡ quick, 👍 a bit quick, usual, 🤔 a bit slow, 🐢 slow.
 const SPEEDS = [[3.75, '⚡ quick!'], [3.25, '👍 a bit quick,'], [2.75, ''], [2.25, '🤔 a bit slow, so'], [-Infinity, '🐢 slow one, so']];
 const speedLabel = g => SPEEDS.find(([min]) => g >= min)[1];
-// A word this slow comes back once more later in the round, and lists under "Slow ones" with these.
+// A right answer graded under SLOW_AGAIN comes back once more later in the round, and a timed
+// word under SLOW_LIST lists under "Slow ones".
 const SLOW_AGAIN = 2.25, SLOW_LIST = 2.75;
 function learnPace(c, ms) {
   const list = store.pace.recent[paceBucket(c)] || (store.pace.recent[paceBucket(c)] = []);
@@ -2525,21 +2563,25 @@ function learnPace(c, ms) {
 // How a correct answer is graded. A long think before the first key, stroke or tap means a weak
 // memory (Hard); a quick start means a strong one (Easy). usual: your usual time for this card
 // when it's a kana word's meaning and that's known yet, which grades it on a sliding scale.
-const QUICK_MS = 3000, SLOW_MS = 12000, QUICK_BOX_MS = 3500;
+// Otherwise these limits do, [quick, slow]: a single kana is quicker to read than a kanji's
+// meaning or a word. A drawing is Easy only if each box is also done quickly.
+const LIMITS = { kana: [2000, 6000], kanji: [3000, 10000], word: [3000, 12000] };
+const QUICK_BOX_MS = 3500;
+const limitsOf = c => LIMITS[c.word ? 'word' : c.kanji ? 'kanji' : 'kana'];
 function gradeOf(c, correct, info, usual = null) {
   // Peeking at the spelling means it wasn't recalled, even if the drawing came out right.
   if (!correct || c.peeked) return AGAIN;
   if (info.overridden || info.close || c.away) return GOOD;
-  const think = thinkMs(c);
+  const think = thinkMs(c), [quick, slow] = limitsOf(c);
   // Never Easy when the answer was just on screen: a retry after a miss or a slow answer, a word
   // drawn with its spelling shown (copied rather than recalled), or a choice tapped (spotting the
   // answer among four is easier than recalling it, and one tap in four is a lucky guess).
   const best = c.retried || c.spellShown || c.options ? GOOD : EASY;
   if (usual) return Math.min(best, paceGrade(think / usual));
-  if (think > SLOW_MS) return HARD;
+  if (think > slow) return HARD;
   if (best === GOOD) return GOOD;
-  if (!c.drawing) return think < QUICK_MS ? EASY : GOOD;
-  return think < QUICK_MS && (c.tAns - c.t0) / c.drawChars.length < QUICK_BOX_MS ? EASY : GOOD;
+  if (!c.drawing) return think < quick ? EASY : GOOD;
+  return think < quick && (c.tAns - c.t0) / c.drawChars.length < QUICK_BOX_MS ? EASY : GOOD;
 }
 const inDays = days => {
   if (days < 1) { const h = Math.max(1, Math.round(days * 24)); return `in ${h} hour${h === 1 ? '' : 's'}`; }
@@ -2552,20 +2594,17 @@ const inDays = days => {
 
 /* ================= quiz engine ================= */
 
-const BOX_WEIGHT = [7, 5, 3.2, 2, 1.2, 0.6];
-const NEW_WEIGHT = 4;
-const weightOf = id => {
-  const s = store.stats[id];
-  return s && s.seen ? BOX_WEIGHT[s.box] : NEW_WEIGHT;
-};
-function weightedPick(ids) {
-  const weights = ids.map(weightOf);
+// With nothing to review or learn, cards are practiced at random, weaker memories more often: a
+// tricky one (level 0) about 12× as often as a ★ mastered one.
+const LEVEL_WEIGHT = [7, 5, 3.2, 2, 1.2, 0.6];
+function weightedPick(units) {
+  const weights = units.map(u => LEVEL_WEIGHT[Math.max(0, levelOf(u))]);
   let r = Math.random() * weights.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < ids.length; i++) {
+  for (let i = 0; i < units.length; i++) {
     r -= weights[i];
-    if (r <= 0) return ids[i];
+    if (r <= 0) return units[i];
   }
-  return ids[ids.length - 1];
+  return units[units.length - 1];
 }
 
 // An endless (∞) round has a count of Infinity and goes in laps of 20 cards: the progress bar
@@ -2573,14 +2612,14 @@ function weightedPick(ids) {
 const LAP = 20;
 const lapOf = count => (Number.isFinite(count) ? count : LAP);
 
-// pool: kana ids, or word card keys like "ピザ|draw".
+// pool: card keys like "カ|read" or "ピザ|draw". distractorPool: the kana, kanji or words picked.
 function startQuiz(pool, count, distractorPool) {
   stopQuiz();
   quiz = {
     pool: pool.slice(), count, distractorPool: distractorPool.slice(),
     i: 0, card: null, phase: 'ask', log: [], combo: 0, best: 0, retry: [], recent: [], timer: 0, clock: 0,
-    words: !!WORDS[idOf(pool[0])], shown: new Set(), newAt: [],
-    // About a quarter of a round may be new words, so reviews never get crowded out. An endless
+    shown: new Set(), newAt: [],
+    // About a quarter of a round may be new cards, so reviews never get crowded out. An endless
     // round counts them per lap of 20 cards, like a round of 20.
     newCap: Math.max(2, Math.round(lapOf(count) / 4)),
   };
@@ -2622,12 +2661,14 @@ function pickNextId(q) {
     (tail ? idOf(r.id) !== q.recent[q.recent.length - 1] : !recent.includes(idOf(r.id))));
   if (due) return due.id;
   const fresh = q.pool.filter(u => !recent.includes(idOf(u)));
-  return q.words ? pickWordCard(q, fresh.length ? fresh : q.pool) : weightedPick(fresh.length ? fresh : q.pool);
+  return pickCard(q, fresh.length ? fresh : q.pool);
 }
 
-// Word rounds, in order of what helps most: cards you're starting to forget (least likely to
-// be recalled first), new words up to the round's cap, early reviews, then more new words.
-function pickWordCard(q, cands) {
+// In order of what helps most, among cards not dealt yet this round: cards you're starting to
+// forget (least likely to be recalled first), new cards up to the round's cap, early reviews,
+// then more new cards. Past that it's practice: at random, weaker memories more often, so a
+// short round can't be learned by heart.
+function pickCard(q, cands) {
   const now = Date.now();
   const unshown = cands.filter(u => !q.shown.has(u));
   const pool = unshown.length ? unshown : cands;
@@ -2638,14 +2679,14 @@ function pickWordCard(q, cands) {
   }
   seen.sort((a, b) => a.r - b.r);
   const due = seen.filter(c => c.r < TARGET_R);
-  // Spread the new words through the round (or lap) rather than saving them for the end.
+  // Spread the new cards through the round (or lap) rather than saving them for the end.
   const lap = lapOf(q.count), lapStart = q.i - q.i % lap;
   const left = q.newCap - q.newAt.filter(i => i >= lapStart).length;
   if (fresh.length && left > 0 && (!due.length || Math.random() < left / Math.max(1, lapStart + lap - q.i))) return newCard(q, fresh);
   if (due.length) return due[0].u;
   if (seen.length && seen[0].r < AHEAD_R) return seen[0].u;
   if (fresh.length) return newCard(q, fresh);
-  return seen.length ? seen[0].u : pick(pool);
+  return weightedPick(pool);
 }
 function newCard(q, fresh) {
   // Meet a new word one way per round: drawing ピザ makes reading it right after too easy.
@@ -2715,12 +2756,13 @@ function nextCard() {
   if (q.recent.length > 6) q.recent.shift();
   const s = store.settings;
   const word = !!WORDS[id], kword = isKanjiWord(id);
-  // A word is either read (see ピザ, give "pizza"; see 日本, give にほん) or drawn (see
-  // "pizza", draw ピザ). A kana word's meaning and a kanji word's reading are tapped or typed,
-  // as picked on the home screen.
-  const read = word && unit.endsWith('|read');
+  // Every card is read or drawn. A word is read (see ピザ, give "pizza"; see 日本, give にほん) or
+  // drawn (see "pizza", draw ピザ); a kana word's meaning and a kanji word's reading are tapped
+  // or typed, as picked on the home screen. A kana or kanji is read either way (カ → ka, or
+  // ka → カ by tap) or drawn (see ka, draw カ).
+  const drawing = unit.endsWith('|draw');
+  const read = word && !drawing;
   const tapRead = read && (kword ? s.wread : s.wmean) === 'tap';
-  const drawing = word ? !read : s.mode === 'draw';
   const dir = read ? 'fwd' : drawing ? 'rev' : s.dir === 'mix' ? (Math.random() < 0.5 ? 'fwd' : 'rev') : s.dir;
   const typing = (read && !tapRead) || (!drawing && dir === 'fwd' && s.mode === 'type');
   const chars = word ? WORDS[id].chars : null;
@@ -2731,7 +2773,7 @@ function nextCard() {
     drawChars: word ? boxes.map(i => chars[i]) : [id],
     options: tapRead ? (kword ? readingOptions(id) : meaningOptions(id)) : typing || drawing ? null : buildOptions(id, q.distractorPool),
     answerKey: tapRead && kword ? WORDS[id].reading : id,
-    isNew: word && !store.mem[unit], spellShown: word && drawing && s.spell !== 'hide',
+    isNew: !store.mem[unit], spellShown: word && drawing && s.spell !== 'hide',
     retried: q.log.some(l => l.id === unit && (!l.correct || l.peeked || l.again)),
     // Timing for the grade: t0 card shown, t1 first key or stroke, tAns answered.
     t0: Date.now(), t1: 0, tAns: 0, peeked: false, away: false,
@@ -2873,42 +2915,35 @@ function answer(correct, info = {}) {
   const c = q.card, k = item(c.id);
   q.undo = c.drawing || c.word || c.kanji ? snapshot(q) : null;
   if (!info.overridden) c.answered = info;  // what was typed, for the fix links
-  if (c.word) c.tAns = c.tAns || Date.now();
+  c.tAns = c.tAns || Date.now();
   tickClock();
 
-  let next = '', timed = null;
-  if (c.word) {
-    const ms = thinkMs(c);
-    const usual = timedCard(c) ? usualMs(store.pace.recent[paceBucket(c)], c.chars.length) : null;
-    const g = gradeOf(c, correct, info, usual);
-    const m = store.mem[c.unit] = FSRS.review(store.mem[c.unit], g, c.tAns);
-    // A kana word's meaning answered right and timed fairly (not counted by hand, a near miss,
-    // peeked at or left for another app) teaches the app your speed, unless the word was just on
-    // screen. A slow one comes back once more later in this round.
-    const fair = timedCard(c) && correct && !c.peeked && !info.overridden && !info.close && !c.away;
-    const before = fair ? store.pace.words[paceWord(c)] : null;
-    if (fair && !c.retried && ms < PACE_MAX_MS) learnPace(c, ms);
-    if (fair) timed = { ms, g, again: g < SLOW_AGAIN && !c.retried };
-    // ⏱️ Time count shows the seconds, and how the app is still learning your speed at first.
-    const secs = v => `${(v / 1000).toFixed(1)} s`;
-    const known = Math.min(PACE_MIN, (store.pace.recent[timedCard(c) ? paceBucket(c) : ''] || []).length);
-    const time = store.settings.clock !== 'on' || !timedCard(c) || !correct || c.peeked || info.overridden || info.close ? ''
-      : c.away ? '⏱ not timed: you left the app · '
-      : `⏱ ${secs(ms)}${before ? ` (last time ${secs(before.t)})` : ''} · ` + (usual ? '' : `learning your speed: ${known} of ${PACE_MIN} · `);
-    next = !correct ? '🔁 this one comes back soon'
-      : c.peeked ? '👀 you peeked, so this one comes back soon'
-      : time + [speedLabel(g), timed && timed.again ? 'it comes back later this round ·' : '', `next review ${inDays(m.s)}`].filter(Boolean).join(' ');
-  } else {
-    const st = store.stats[c.id] || (store.stats[c.id] = { seen: 0, right: 0, wrong: 0, box: 0, last: 0 });
-    st.seen++;
-    st.last = Date.now();
-    if (correct) { st.right++; st.box = Math.min(5, st.box + 1); }
-    else { st.wrong++; st.box = Math.max(0, st.box - 2); }
-  }
+  const ms = thinkMs(c);
+  const usual = timedCard(c) ? usualMs(store.pace.recent[paceBucket(c)], c.chars.length) : null;
+  const g = gradeOf(c, correct, info, usual);
+  const m = store.mem[c.unit] = FSRS.review(store.mem[c.unit], g, c.tAns);
+  // A kana word's meaning answered right and timed fairly (not counted by hand, a near miss,
+  // peeked at or left for another app) teaches the app your speed, unless the word was just on
+  // screen.
+  const fair = timedCard(c) && correct && !c.peeked && !info.overridden && !info.close && !c.away;
+  const before = fair ? store.pace.words[paceWord(c)] : null;
+  if (fair && !c.retried && ms < PACE_MAX_MS) learnPace(c, ms);
+  const timed = fair ? { ms, g } : null;
+  // A slow one comes back once more later in this round: a kana word timed fairly, a kana or a kanji.
+  const again = correct && g < SLOW_AGAIN && !c.retried && (fair || !c.word);
+  // ⏱️ Time count shows the seconds, and how the app is still learning your speed at first.
+  const secs = v => `${(v / 1000).toFixed(1)} s`;
+  const known = Math.min(PACE_MIN, (store.pace.recent[timedCard(c) ? paceBucket(c) : ''] || []).length);
+  const time = store.settings.clock !== 'on' || !timedCard(c) || !correct || c.peeked || info.overridden || info.close ? ''
+    : c.away ? '⏱ not timed: you left the app · '
+    : `⏱ ${secs(ms)}${before ? ` (last time ${secs(before.t)})` : ''} · ` + (usual ? '' : `learning your speed: ${known} of ${PACE_MIN} · `);
+  const next = !correct ? '🔁 this one comes back soon'
+    : c.peeked ? '👀 you peeked, so this one comes back soon'
+    : time + [speedLabel(g), again ? 'it comes back later this round ·' : '', `next review ${inDays(m.s)}`].filter(Boolean).join(' ');
   saveStore();
 
   q.log.push({ id: c.unit, dir: c.dir, correct, isNew: c.isNew, peeked: c.peeked,
-    ms: timed ? timed.ms : null, g: timed ? timed.g : null, again: !!(timed && timed.again) });
+    ms: timed ? timed.ms : null, g: timed ? timed.g : null, again });
   q.i++;
   setProgress(q, true);
 
@@ -2984,7 +3019,7 @@ function answer(correct, info = {}) {
     q.best = Math.max(q.best, q.combo);
     const milestone = q.combo % 5 === 0;
     if (c.word && c.peeked) queueRetry(q, c.unit);
-    else if (timed && timed.again) queueRetry(q, c.unit, 4);
+    else if (again) queueRetry(q, c.unit, 4);
     card.classList.remove('deal');
     restartAnim(card, 'good');
     setMood(screens.quiz, milestone ? 'wow' : 'happy');
@@ -3011,9 +3046,9 @@ function answer(correct, info = {}) {
       $('#checkBtn').textContent = 'Next →';
       $('#skipBtn').hidden = true;
     } else {
-      const next = $('#nextBtn');
-      next.hidden = false;
-      next.focus({ preventScroll: true });
+      const btn = $('#nextBtn');
+      btn.hidden = false;
+      btn.focus({ preventScroll: true });
     }
   }
   updateCombo(correct);
@@ -3567,9 +3602,8 @@ $('#peekBtn').addEventListener('click', () => {
 // "I drew it right" / "Mark it wrong" / "count it" / "Stop counting it": undo the verdict, then
 // answer again the other way.
 function snapshot(q) {
-  const id = q.card.id, unit = q.card.unit;
+  const unit = q.card.unit;
   return {
-    id, stat: store.stats[id] ? Object.assign({}, store.stats[id]) : null,
     unit, mem: store.mem[unit] ? Object.assign({}, store.mem[unit]) : null,
     combo: q.combo, best: q.best, retry: q.retry.map(r => Object.assign({}, r)), i: q.i, logLen: q.log.length,
     pace: timedCard(q.card) ? {
@@ -3602,9 +3636,7 @@ $('#reveal').addEventListener('click', e => {
     if (key && !right) { forget(q.card.id, key); extra.forgot = a.typed; }
   }
   clearTimeout(q.timer);
-  if (q.card.word) {
-    if (u.mem) store.mem[u.unit] = u.mem; else delete store.mem[u.unit];
-  } else if (u.stat) store.stats[u.id] = u.stat; else delete store.stats[u.id];
+  if (u.mem) store.mem[u.unit] = u.mem; else delete store.mem[u.unit];
   if (u.pace) {
     store.pace.recent[u.pace.bucket] = u.pace.recent;
     if (u.pace.speed) store.pace.words[u.pace.word] = u.pace.speed; else delete store.pace.words[u.pace.word];
