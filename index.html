@@ -134,6 +134,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sky); outli
 .seg button[aria-pressed="true"] { background: var(--sun); color: var(--on-color); }
 .seg button:disabled { opacity: .4; cursor: not-allowed; }
 .seg button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shade); }
+/* "Quiz me on" buttons carry examples like 日本 → にほん: on narrow phones they shrink to stay inside the button */
+#dirSeg button, #fieldWdir .seg button { font-size: min(15px, 3.6vw); }
 /* writing-system picker: a big glyph over the name */
 .seg.script button {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
@@ -639,7 +641,7 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
     <div class="panel">
       <div class="field">
         <p class="label">Learn</p>
-        <div class="seg script" role="group" aria-label="Writing system">
+        <div class="seg script" role="group" aria-label="Learn">
           <button type="button" data-set="script" data-val="katakana"><span class="s-glyph" lang="ja">カ</span>Katakana</button>
           <button type="button" data-set="script" data-val="hiragana"><span class="s-glyph" lang="ja">あ</span>Hiragana</button>
           <button type="button" data-set="script" data-val="kanji"><span class="s-glyph" lang="ja">漢</span>Kanji</button>
@@ -660,33 +662,22 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
           <button type="button" data-set="level" data-val="N3">N3<span class="soon">coming soon</span></button>
         </div>
       </div>
+      <!-- Kana, kanji and words all ask the same way: "Quiz me on" (reading first, then writing,
+           then Mix), then "Answer by". Words add "Show me" for the ones you draw. -->
+      <div class="field" id="fieldDir">
+        <p class="label">Quiz me on</p>
+        <div class="seg" role="group" aria-label="Quiz me on" id="dirSeg">
+          <button type="button" data-set="dir" data-val="fwd"><span lang="ja" class="eg-kana">カ</span> → <span class="eg-sound">ka</span></button>
+          <button type="button" data-set="dir" data-val="rev"><span class="eg-sound">ka</span> → <span lang="ja" class="eg-kana">カ</span></button>
+          <button type="button" data-set="dir" data-val="mix">🔀 Mix</button>
+        </div>
+      </div>
       <div class="field" id="fieldWdir">
         <p class="label">Quiz me on</p>
-        <div class="seg" role="group" aria-label="Word quiz direction">
-          <button type="button" data-set="wdir" data-val="draw"><span class="eg-meaning">pizza</span> → <span lang="ja" class="eg-word">ピザ</span></button>
+        <div class="seg" role="group" aria-label="Quiz me on">
           <button type="button" data-set="wdir" data-val="read"><span lang="ja" class="eg-word">ピザ</span> → <span class="eg-wans">pizza</span></button>
+          <button type="button" data-set="wdir" data-val="draw"><span class="eg-meaning">pizza</span> → <span lang="ja" class="eg-word">ピザ</span></button>
           <button type="button" data-set="wdir" data-val="mix">🔀 Mix</button>
-        </div>
-      </div>
-      <div class="field" id="fieldSpell">
-        <p class="label">Show me</p>
-        <div class="seg" role="group" aria-label="Word prompt">
-          <button type="button" data-set="spell" data-val="show"><span class="eg-romaji">piza</span> · <span class="eg-meaning">pizza</span></button>
-          <button type="button" data-set="spell" data-val="hide">🙈 <span class="eg-meaning">pizza</span> only</button>
-        </div>
-      </div>
-      <div class="field" id="fieldWread" hidden>
-        <p class="label">Answer readings by</p>
-        <div class="seg" role="group" aria-label="Answer readings by">
-          <button type="button" data-set="wread" data-val="tap">👆 Tap</button>
-          <button type="button" data-set="wread" data-val="type">⌨️ Type</button>
-        </div>
-      </div>
-      <div class="field" id="fieldWmean" hidden>
-        <p class="label">Answer meanings by</p>
-        <div class="seg" role="group" aria-label="Answer meanings by">
-          <button type="button" data-set="wmean" data-val="tap">👆 Tap</button>
-          <button type="button" data-set="wmean" data-val="type">⌨️ Type</button>
         </div>
       </div>
       <div class="field" id="fieldMode">
@@ -697,12 +688,26 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
           <button type="button" data-set="mode" data-val="draw">✍️ Draw</button>
         </div>
       </div>
-      <div class="field" id="fieldDir">
-        <p class="label">Quiz me on</p>
-        <div class="seg" role="group" aria-label="Quiz direction" id="dirSeg">
-          <button type="button" data-set="dir" data-val="fwd"><span lang="ja" class="eg-kana">カ</span> → <span class="eg-sound">ka</span></button>
-          <button type="button" data-set="dir" data-val="rev"><span class="eg-sound">ka</span> → <span lang="ja" class="eg-kana">カ</span></button>
-          <button type="button" data-set="dir" data-val="mix">🔀 Mix</button>
+      <!-- Reading a word: kana words answer the meaning, kanji words the reading. -->
+      <div class="field" id="fieldWmean" hidden>
+        <p class="label">Answer by</p>
+        <div class="seg" role="group" aria-label="Answer by">
+          <button type="button" data-set="wmean" data-val="tap">👆 Tap</button>
+          <button type="button" data-set="wmean" data-val="type">⌨️ Type</button>
+        </div>
+      </div>
+      <div class="field" id="fieldWread" hidden>
+        <p class="label">Answer by</p>
+        <div class="seg" role="group" aria-label="Answer by">
+          <button type="button" data-set="wread" data-val="tap">👆 Tap</button>
+          <button type="button" data-set="wread" data-val="type">⌨️ Type</button>
+        </div>
+      </div>
+      <div class="field" id="fieldSpell">
+        <p class="label">Show me</p>
+        <div class="seg" role="group" aria-label="Show me">
+          <button type="button" data-set="spell" data-val="show"><span class="eg-romaji">piza</span> · <span class="eg-meaning">pizza</span></button>
+          <button type="button" data-set="spell" data-val="hide">🙈 <span class="eg-meaning">pizza</span> only</button>
         </div>
       </div>
       <div class="field">
@@ -2147,19 +2152,21 @@ function renderHome() {
   const hint = $('#modeHint');
   const egWord = `<span lang="ja">${eg.word}</span>`;
   const egSpell = sc === 'kanji' ? `<span lang="ja">${eg.romaji}</span>` : eg.romaji;
-  if (words && sc === 'kanji' && s.wdir === 'read') hint.innerHTML = `Word mode: you see ${egWord} (${eg.meaning}) and ` + (s.wread === 'tap'
+  // Reading a word answers what it means (kana) or how it's read (kanji), by tap or by typing.
+  const wordTap = (sc === 'kanji' ? s.wread : s.wmean) === 'tap';
+  if (words && sc === 'kanji' && s.wdir === 'read') hint.innerHTML = `You see ${egWord} (${eg.meaning}) and ` + (wordTap
     ? `pick how it's read: ${egSpell}.` : `type how it's read, in romaji or kana: “nihon” or ${egSpell}.`) + ' Watch for surprises like <span lang="ja">今日 = きょう</span>.';
-  else if (words && s.wdir === 'read') hint.innerHTML = s.wmean === 'tap'
-    ? `Word mode: you see ${egWord} and pick what it means, like “${eg.meaning}”. Wrong choices often look alike, so read the whole word.`
-    : `Word mode: you see ${egWord} and type what it means in English, like “${eg.meaning}”. Small typos are OK.`;
-  else if (words) hint.innerHTML = (s.wdir === 'mix' ? (sc === 'kanji' ? 'Mixed: some words you read, some you draw. '
-    : `Mixed: some words you read and ${s.wmean === 'tap' ? 'pick the meaning' : 'type in English'}, some you draw. `) : '') + (s.spell === 'hide'
-    ? `Word mode: you see only “${eg.meaning} ${eg.icon}” and draw ${egWord} from memory, one box per ${sc}.`
-    : `Word mode: you see “${egSpell} · ${eg.meaning} ${eg.icon}” and draw ${egWord}, one box per ${sc}.`) +
+  else if (words && s.wdir === 'read') hint.innerHTML = wordTap
+    ? `You see ${egWord} and pick what it means, like “${eg.meaning}”. Wrong choices often look alike, so read the whole word.`
+    : `You see ${egWord} and type what it means in English, like “${eg.meaning}”. Small typos are OK.`;
+  else if (words) hint.innerHTML = (s.wdir === 'mix'
+    ? `Mixed: some words you read and ${wordTap ? 'pick' : 'type'} the ${sc === 'kanji' ? 'reading' : 'meaning'}, some you draw. ` : '') + (s.spell === 'hide'
+    ? `You see only “${eg.meaning} ${eg.icon}” and draw ${egWord} from memory, one box per ${sc}.`
+    : `You see “${egSpell} · ${eg.meaning} ${eg.icon}” and draw ${egWord}, one box per ${sc}.`) +
     (sc === 'kanji' ? ' Kana parts, like the <span lang="ja">べる</span> in <span lang="ja">食べる</span>, come filled in.' : ` Draw small <span lang="ja">${eg.small}</span> small!`);
   else if (s.mode === 'draw') hint.innerHTML = sc === 'kanji'
-    ? `Draw mode: you see the meaning, like “${eg.sound}”, and draw the kanji.`
-    : `Draw mode: you see the sound, like “ji”, and draw the ${sc}.`;
+    ? `You see the meaning, like “${eg.sound}”, and draw the kanji.`
+    : `You see the sound, like “ji”, and draw the ${sc}.`;
   else if (s.mode === 'type' && s.dir !== 'fwd') hint.innerHTML = `Heads up: ${eg.sound} → <span lang="ja">${eg.kana}</span> cards are always tap-to-answer.`;
   else if (sc === 'kanji') hint.innerHTML = (s.mode === 'type' ? `Type what it means in English, like “${eg.sound}”. Small typos are OK. ` : '') +
     `After each answer you see how it's read: <span lang="ja">山 = ${readingsOf(KANJI['山'])}</span>.`;
