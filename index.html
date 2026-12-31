@@ -608,6 +608,13 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
 .btn-danger { background: var(--bad-soft); }
 .btn-danger[data-armed] { background: var(--bad); color: var(--on-color); }
 .small { font-size: 13px; font-weight: 700; color: var(--ink-soft); margin: 12px 0 0; }
+.switch small { display: block; font-size: 12px; font-weight: 700; color: var(--ink-soft); }
+/* 🤓 nerd mode: how cards are picked and graded */
+.nerd { background: var(--surface-2); }
+.nerd ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
+.nerd li { display: flex; gap: 8px; font-size: 13.5px; font-weight: 700; line-height: 1.4; }
+.nerd li > span:first-child { flex: none; width: 1.4em; text-align: center; }
+.nerd [lang="ja"] { white-space: nowrap; }
 
 /* ---------- effects ---------- */
 #fx { position: fixed; inset: 0; pointer-events: none; z-index: 50; overflow: hidden; }
@@ -738,6 +745,15 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
       <p class="hint" id="modeHint" hidden></p>
     </div>
 
+    <!-- 🤓 Nerd mode (in Settings): how the options above pick and grade cards. -->
+    <div class="panel nerd" id="nerdPanel" hidden>
+      <div class="rows-head">
+        <p class="label">🤓 How it works</p>
+        <span class="summary" id="nerdModel"></span>
+      </div>
+      <ul id="nerdList"></ul>
+    </div>
+
     <div class="panel" id="themesPanel" hidden>
       <div class="rows-head">
         <p class="label">Pick your themes</p>
@@ -856,6 +872,7 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
   <h2 id="settingsTitle">Settings</h2>
   <label class="switch"><input type="checkbox" id="optSound" role="switch"><span class="track"></span><span>Sound effects</span></label>
   <label class="switch" id="vibrateRow"><input type="checkbox" id="optVibrate" role="switch"><span class="track"></span><span>Buzz on mistakes</span></label>
+  <label class="switch"><input type="checkbox" id="optNerd" role="switch"><span class="track"></span><span>🤓 Nerd mode<small>Shows how cards are picked and graded, on Home</small></span></label>
   <div class="dialog-actions">
     <button type="button" id="resetBtn" class="btn btn-danger">Reset progress</button>
     <form method="dialog"><button class="btn btn-sun btn-big" style="font-size:18px">Done</button></form>
@@ -1581,7 +1598,7 @@ const LINES = {
 /* ================= storage ================= */
 
 const STORE_KEY = 'katakata:v1';
-const DEFAULTS = { script: 'katakana', level: 'N5', practice: 'kana', mode: 'tap', dir: 'fwd', count: 20, rows: { katakana: ['a', 'k'], hiragana: ['a', 'k'], kanji: ['num1', 'num2'] }, themes: { katakana: ['food', 'drinks'], hiragana: ['h-animals', 'h-food'], kanji: ['kw-days', 'kw-people'] }, spell: 'show', wdir: 'draw', wread: 'tap', wmean: 'type', clock: 'off', sound: true, vibrate: true };
+const DEFAULTS = { script: 'katakana', level: 'N5', practice: 'kana', mode: 'tap', dir: 'fwd', count: 20, rows: { katakana: ['a', 'k'], hiragana: ['a', 'k'], kanji: ['num1', 'num2'] }, themes: { katakana: ['food', 'drinks'], hiragana: ['h-animals', 'h-food'], kanji: ['kw-days', 'kw-people'] }, spell: 'show', wdir: 'draw', wread: 'tap', wmean: 'type', clock: 'off', nerd: false, sound: true, vibrate: true };
 // Your answer speed on kana word meanings (see "your speed" below): per script and answer style
 // ("katakana|tap") your last right answers, and per word and style ("ピザ|tap") its speed.
 const PACE_KEEP = 40, PACE_MIN = 10, PACE_MAX_MS = 30000;
@@ -1614,6 +1631,7 @@ function loadStore() {
     ? savedRows[sc].filter(id => rowsOf(sc).some(r => r.id === id)) : DEFAULTS.rows[sc].slice()]));
   s.sound = s.sound !== false;
   s.vibrate = s.vibrate !== false;
+  s.nerd = s.nerd === true;
   const stats = {};
   const savedStats = data && data.stats && typeof data.stats === 'object' ? data.stats : {};
   for (const id of CHAR_IDS) {
@@ -2162,6 +2180,64 @@ const selectedPool = () => {
     : shownRows(s.script).filter(r => s.rows[s.script].includes(r.id)).flatMap(r => r.ids);
 };
 
+// 🤓 Nerd mode: how the options picked on Home choose and grade cards, worked out from the
+// app's own numbers so it stays true if they change.
+const LOOK_EG = { katakana: 'シ and ツ', hiragana: 'は and ほ', kanji: '日 and 目' };
+function renderNerd(s, words) {
+  const sc = s.script, sec = ms => `${+(ms / 1000).toFixed(1)} s`;
+  const ja = t => `<span lang="ja">${t}</span>`;
+  const lines = [];
+  if (!words) {
+    const unit = sc === 'kanji' ? 'kanji' : 'kana';
+    $('#nerdModel').textContent = 'Leitner boxes';
+    lines.push(['📦', `Each ${unit} sits in a box from 0 to 5. Right: up 1. Wrong: down 2. Box 5 is ★ mastered.`]);
+    lines.push(['🎲', `Picked at random, but low boxes come up more: box 0 about ${Math.round(BOX_WEIGHT[0] / BOX_WEIGHT[5])}× as often as box 5.`]);
+    // Tap mode, and the sound → kana cards that are always tapped.
+    if (s.mode === 'tap' || (s.mode === 'type' && s.dir !== 'fwd')) {
+      const [a, b] = LOOK_EG[sc].split(' and ');
+      lines.push(['👀', `Up to 2 of the 3 wrong choices look alike, like ${ja(a)} and ${ja(b)}.`]);
+    }
+    lines.push(['🔁', 'A miss comes back 2–4 cards later.']);
+    lines.push(['⏱️', 'Speed doesn’t count here, only right or wrong.']);
+  } else {
+    $('#nerdModel').textContent = 'FSRS-6';
+    const read = s.wdir !== 'draw', draw = s.wdir !== 'read', mix = read && draw;
+    const kword = sc === 'kanji', tap = (kword ? s.wread : s.wmean) === 'tap';
+    const newCap = Math.max(2, Math.round(s.count / 4));
+    const slow = SLOW_MS / 1000, quick = QUICK_MS / 1000;
+    lines.push(['🧠', 'Each word tracks how many days you’d remember it, and how hard it is for you.' +
+      (mix ? ' Reading and drawing it count apart.' : '')]);
+    lines.push(['📅', `Next up: words you’re about to forget (recall under ${TARGET_R * 100}%), weakest first. ` +
+      `New words: about ${newCap} of the ${s.count}, more if nothing needs review.`]);
+    // Reading a kana word is graded by your speed, once the app knows it.
+    let usual = null;
+    if (read && !kword) {
+      const samples = store.pace.recent[`${sc}|${s.wmean}`] || [];
+      usual = usualMs(samples, 3);
+      lines.push(['⏱️', `${mix ? 'Reading: your' : 'Your'} speed sets the grade. Your usual time is Good, ` +
+        `${PACE_STEP}× quicker is Easy, ${PACE_STEP}× slower is Hard.` +
+        (tap ? ' A tap never counts as Easy.' : ' Only the time to your first key counts.')]);
+      lines.push(['📊', usual
+        ? `Your usual time: ${sec(usual)} for a 3-kana word (last ${samples.length} right ${tap ? 'taps' : 'answers'}).`
+        : `Still learning your speed: ${samples.length} of ${PACE_MIN} answers. Until then, over ${slow} s is Hard` +
+          (tap ? ', else Good.' : `, under ${quick} s is Easy.`)]);
+    } else if (read) {
+      lines.push(['⏱️', (mix ? 'Reading: over' : 'Over') + ` ${slow} s before your ${tap ? 'tap' : 'first key'} is Hard` +
+        (tap ? ', else Good. A tap never counts as Easy.' : `, under ${quick} s is Easy, else Good.`)]);
+    }
+    if (draw) lines.push(['✍️', (mix ? 'Drawing: over' : 'Over') + ` ${slow} s before your first stroke is Hard` + (s.spell === 'show'
+      ? ', else Good. Never Easy, as the spelling is on screen.'
+      : `. Starting in under ${quick} s and drawing under ${QUICK_BOX_MS / 1000} s a box is Easy. Else Good.`)]);
+    const slowX = +Math.pow(PACE_STEP, GOOD - SLOW_AGAIN).toFixed(1);
+    lines.push(['🔁', `Wrong${draw && s.spell === 'hide' ? ' or peeked' : ''} comes back 2–4 cards later.` + (read && !kword
+      ? ` Slow (${usual ? `${slowX}× your usual time or more` : `over ${slow} s`}) comes back once, 4–6 cards later.` : '')]);
+    const after = g => Math.round(FSRS.review({ s: 5, d: 5, last: 0, reps: 1, lapses: 0 }, g, 5 * DAY).s);
+    lines.push(['📈', `Better grade, longer wait: a word due after 5 days next waits ${after(HARD)} (Hard), ` +
+      `${after(GOOD)} (Good) or ${after(EASY)} days (Easy).`]);
+  }
+  $('#nerdList').innerHTML = lines.map(([icon, text]) => `<li><span aria-hidden="true">${icon}</span><span>${text}</span></li>`).join('');
+}
+
 function renderHome() {
   const s = store.settings, sc = s.script, eg = EG[sc];
   const words = wordsOn();
@@ -2220,6 +2296,8 @@ function renderHome() {
   else hint.innerHTML = '';
   hint.hidden = !hint.innerHTML;
   document.querySelectorAll('#dirSeg button').forEach(b => { b.disabled = s.mode === 'draw'; });
+  $('#nerdPanel').hidden = !s.nerd;
+  if (s.nerd) renderNerd(s, words);
 
   // Rows under a title per group: Basic and Voiced for kana, Numbers, Days, … for kanji.
   const unit = sc === 'kanji' ? 'kanji' : 'kana';
@@ -3602,6 +3680,7 @@ let resetTimer = 0;
 $('#settingsBtn').addEventListener('click', () => {
   $('#optSound').checked = store.settings.sound;
   $('#optVibrate').checked = store.settings.vibrate;
+  $('#optNerd').checked = store.settings.nerd;
   $('#vibrateRow').hidden = !navigator.vibrate;
   resetBtn.removeAttribute('data-armed');
   resetBtn.textContent = 'Reset progress';
@@ -3616,6 +3695,12 @@ $('#optVibrate').addEventListener('change', e => {
   store.settings.vibrate = e.target.checked;
   saveStore();
   buzz(40);
+});
+$('#optNerd').addEventListener('change', e => {
+  store.settings.nerd = e.target.checked;
+  saveStore();
+  renderHome();
+  Sound.play('tap');
 });
 resetBtn.addEventListener('click', () => {
   if (!resetBtn.hasAttribute('data-armed')) {
