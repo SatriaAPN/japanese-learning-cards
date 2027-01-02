@@ -530,7 +530,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sky); outli
 }
 
 /* ---------- results ---------- */
-.results-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px; padding-top: 8px; }
+.results-wrap { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px; padding-top: 8px; }
 .rhero { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .rhero .neko-box { width: 128px; }
 .rhero .bubble { align-items: center; padding: 8px 18px; }
@@ -625,6 +625,19 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
 .nerd li { display: flex; gap: 8px; font-size: 13.5px; font-weight: 700; line-height: 1.4; }
 .nerd li > span:first-child { flex: none; width: 1.4em; text-align: center; }
 .nerd [lang="ja"] { white-space: nowrap; }
+/* 📊 round stats: a button on the results screen and the dialog it opens */
+#roundStatsBtn { position: absolute; top: 0; right: 0; z-index: 1; }
+#roundStats { max-height: 90vh; max-height: 90dvh; overflow-y: auto; }
+.rstats ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.rstats li { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; font-weight: 800; border-bottom: 2px dashed var(--cell); }
+.rstats li > span:first-child { flex: none; width: 1.4em; text-align: center; }
+.rstats li > span:nth-child(2) { flex: 1; color: var(--ink-soft); font-size: 15px; }
+.rstats li b { font-size: 17px; text-align: right; }
+.rstats li b [lang="ja"] { font-size: 19px; margin-left: 4px; }
+.rstats li b small { font-size: 13px; color: var(--ink-soft); }
+.grades { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.grades:empty { display: none; }
+.grades .stat { font-size: 14px; }
 
 /* ---------- effects ---------- */
 #fx { position: fixed; inset: 0; pointer-events: none; z-index: 50; overflow: hidden; }
@@ -864,6 +877,7 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
   <!-- ===== RESULTS ===== -->
   <section id="results" class="screen" hidden>
     <div class="results-wrap">
+      <button type="button" id="roundStatsBtn" class="icon-btn" aria-label="Round stats">📊</button>
       <div class="rhero">
         <div class="neko-box" data-neko></div>
         <div class="bubble up" id="resultsBubble" aria-live="polite"></div>
@@ -899,6 +913,19 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
     <form method="dialog"><button class="btn btn-sun btn-big" style="font-size:18px">Done</button></form>
   </div>
   <p class="small">Your progress is saved on this device only.</p>
+</dialog>
+
+<dialog id="roundStats" aria-labelledby="roundStatsTitle">
+  <h2 id="roundStatsTitle">📊 How it went</h2>
+  <!-- The round as a whole; more sections (like one row per word) go below it. -->
+  <section class="rstats" aria-label="Summary">
+    <ul id="rstatsList"></ul>
+    <div class="grades" id="rstatsGrades"></div>
+  </section>
+  <p class="small">Time is thinking time: to your first tap, key or stroke, plus pauses over 1 s while typing.</p>
+  <div class="dialog-actions">
+    <form method="dialog"><button class="btn btn-sun btn-big" style="font-size:18px">Done</button></form>
+  </div>
 </dialog>
 
 <div id="fx" aria-hidden="true"></div>
@@ -2675,7 +2702,7 @@ function startQuiz(pool, count, distractorPool) {
     // round counts them per lap of 20 cards, like a round of 20.
     newCap: Math.max(2, Math.round(lapOf(count) / 4)),
   };
-  lastRun = { pool: quiz.pool, count, distractorPool: quiz.distractorPool };
+  lastRun = { pool: quiz.pool, count, distractorPool: quiz.distractorPool, start: Date.now() };
   if (store.settings.clock === 'on') quiz.clock = setInterval(tickClock, 100);
   // ∞ has no last card: the ✕ becomes 🏁, which ends the round and shows how it went.
   const endless = !Number.isFinite(count), quit = $('#quitBtn');
@@ -3016,7 +3043,10 @@ function answer(correct, info = {}) {
   saveStore();
 
   q.log.push({ id: c.unit, dir: c.dir, correct, isNew: c.isNew, peeked: c.peeked,
-    ms: timed ? timed.ms : null, g: timed ? timed.g : null, again });
+    ms: timed ? timed.ms : null, g: timed ? timed.g : null, again,
+    // For 📊 round stats: thinking time on every card (null if you left the app), its grade and
+    // how it was answered. ms and g above stay for fair timed words only.
+    think: c.away ? null : ms, grade: g, style: c.drawing ? 'draw' : c.typing ? 'type' : 'tap' });
   q.i++;
   setProgress(q, true);
 
@@ -3880,6 +3910,9 @@ function finishQuiz() {
     if (!slow.some(x => x.id === l.id)) slow.push(l);
   }
   lastRun.slow = slow.map(l => l.id);
+  // 📊 round stats read these after the quiz is gone.
+  lastRun.log = q.log.slice();
+  lastRun.end = Date.now();
   stopQuiz();
 
   $('#score').innerHTML = `<div><b>${right}</b><span>/${total}</span></div>`;
@@ -3926,6 +3959,47 @@ $('#slowBtn').addEventListener('click', () => {
 });
 $('#againBtn').addEventListener('click', () => replay(lastRun.pool, lastRun.count));
 $('#homeBtn').addEventListener('click', goHome);
+
+// 📊 Round stats: more on how the round that just ended went. Time is thinking time on every
+// card, left out when you left the app mid-card, and shown even with ⏱️ Time count off.
+const GRADE_NAMES = [[3.5, '⚡ Easy'], [2.5, '👍 Good'], [1.5, '🤔 Hard'], [-Infinity, '🔁 Again']];
+const gradeName = g => GRADE_NAMES.find(([min]) => g >= min)[1];
+function roundStats(run) {
+  const log = run.log || [];
+  const secs = ms => `${(ms / 1000).toFixed(1)} s`;
+  const avg = ls => ls.length ? ls.reduce((sum, l) => sum + l.think, 0) / ls.length : null;
+  const right = log.filter(l => l.correct).length, wrong = log.length - right;
+  const peeked = log.filter(l => l.peeked).length;
+  const timed = log.filter(l => typeof l.think === 'number');
+  const byTime = timed.slice().sort((a, b) => a.think - b.think);
+  const len = run.start && run.end ? Math.round((run.end - run.start) / 1000) : null;
+  const word = l => `<span lang="ja">${esc(idOf(l.id))}</span>`;
+  const avgRight = avg(timed.filter(l => l.correct)), avgWrong = avg(timed.filter(l => !l.correct));
+  const rows = [
+    ['🃏', 'Answers', log.length],
+    ['✅', 'Right', right],
+    ['❌', 'Wrong', wrong],
+    peeked && ['👀', 'Peeked', peeked],
+    log.length && ['🎯', 'Accuracy', `${Math.round(right / log.length * 100)}%`],
+    len !== null && ['⌛', 'Round length', `${Math.floor(len / 60)}:${String(len % 60).padStart(2, '0')}`],
+    timed.length && ['⏱', 'Average time', secs(avg(timed))],
+    right && avgRight !== null && wrong && ['👍', 'Average when right', secs(avgRight)],
+    wrong && avgWrong !== null && right && ['👎', 'Average when wrong', secs(avgWrong)],
+    byTime.length > 1 && ['🐇', 'Fastest', `${secs(byTime[0].think)}${word(byTime[0])}`],
+    byTime.length > 1 && ['🐢', 'Slowest', `${secs(byTime[byTime.length - 1].think)}${word(byTime[byTime.length - 1])}`],
+  ].filter(Boolean);
+  $('#rstatsList').innerHTML = rows.map(([icon, label, value]) =>
+    `<li><span>${icon}</span><span>${label}</span><b>${value}</b></li>`).join('');
+  const counts = new Map(GRADE_NAMES.map(([, name]) => [name, 0]));
+  for (const l of log) if (typeof l.grade === 'number') counts.set(gradeName(l.grade), counts.get(gradeName(l.grade)) + 1);
+  $('#rstatsGrades').innerHTML = [...counts].filter(([, n]) => n).map(([name, n]) => `<span class="stat">${name} ${n}</span>`).join('');
+}
+const statsDlg = $('#roundStats');
+$('#roundStatsBtn').addEventListener('click', () => {
+  if (!lastRun || !lastRun.log) return;
+  roundStats(lastRun);
+  if (statsDlg.showModal) statsDlg.showModal(); else statsDlg.setAttribute('open', '');
+});
 
 /* ================= settings ================= */
 
