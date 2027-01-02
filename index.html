@@ -628,6 +628,11 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
 /* 📊 round stats: a button on the results screen and the dialog it opens */
 #roundStatsBtn { position: absolute; top: 0; right: 0; z-index: 1; }
 #roundStats { max-height: 90vh; max-height: 90dvh; overflow-y: auto; }
+/* Open, it's a column: everything between the title and Done scrolls, so a long ∞ round's
+   word list never pushes Done off screen. */
+#roundStats[open] { display: flex; flex-direction: column; overflow: hidden; }
+#roundStats[open] > * { flex: none; }
+#roundStats .rbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px; padding: 0 6px; }
 .rstats ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .rstats li { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; font-weight: 800; border-bottom: 2px dashed var(--cell); }
 .rstats li > span:first-child { flex: none; width: 1.4em; text-align: center; }
@@ -638,6 +643,21 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
 .grades { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
 .grades:empty { display: none; }
 .grades .stat { font-size: 14px; }
+/* 📊 one row per word, the ones you struggled with first */
+.rwords { margin-top: 14px; }
+.rwords:has(ol:empty) { display: none; }
+.rwords h3 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 4px 0 6px; font-size: 16px; background: var(--surface); }
+.rwords ol { list-style: none; margin: 0; padding: 0; }
+.rwords li { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; align-items: baseline; padding: 5px 0; border-bottom: 2px dashed var(--cell); font-weight: 800; }
+.rwords li:last-child { border-bottom: 0; }
+.rword { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rword [lang="ja"] { font-size: 19px; margin-right: 6px; }
+.rword small { font-size: 13px; color: var(--ink-soft); }
+.rcount { font-size: 14px; color: var(--ink-soft); text-align: right; }
+.rtries { font-size: 15px; letter-spacing: 1px; overflow-wrap: anywhere; }
+.rtries .ok { color: var(--good); }
+.rtries .no { color: var(--bad); }
+.rtimes { font-size: 13px; color: var(--ink-soft); text-align: right; white-space: nowrap; }
 
 /* ---------- effects ---------- */
 #fx { position: fixed; inset: 0; pointer-events: none; z-index: 50; overflow: hidden; }
@@ -917,14 +937,20 @@ dialog h2 { margin: 0 0 14px; font-size: 22px; }
 
 <dialog id="roundStats" aria-labelledby="roundStatsTitle">
   <h2 id="roundStatsTitle">📊 How it went</h2>
-  <!-- The round as a whole; more sections (like one row per word) go below it. -->
+  <div class="rbody">
+  <!-- The round as a whole, then one row per word. -->
   <section class="rstats" aria-label="Summary">
     <ul id="rstatsList"></ul>
     <div class="grades" id="rstatsGrades"></div>
   </section>
+  <section class="rwords" aria-labelledby="rwordsTitle">
+    <h3 id="rwordsTitle">Word by word</h3>
+    <ol id="rwordsList"></ol>
+  </section>
   <p class="small">Time is thinking time: to your first tap, key or stroke, plus pauses over 1 s while typing.</p>
+  </div>
   <div class="dialog-actions">
-    <form method="dialog"><button class="btn btn-sun btn-big" style="font-size:18px">Done</button></form>
+    <form method="dialog"><button class="btn btn-sun btn-big" style="font-size:18px" autofocus>Done</button></form>
   </div>
 </dialog>
 
@@ -3993,11 +4019,42 @@ function roundStats(run) {
   const counts = new Map(GRADE_NAMES.map(([, name]) => [name, 0]));
   for (const l of log) if (typeof l.grade === 'number') counts.set(gradeName(l.grade), counts.get(gradeName(l.grade)) + 1);
   $('#rstatsGrades').innerHTML = [...counts].filter(([, n]) => n).map(([name, n]) => `<span class="stat">${name} ${n}</span>`).join('');
+  $('#rwordsList').innerHTML = wordRows(log).map(w => {
+    const k = item(w.id);
+    const marks = w.tries.map(l => !l.correct ? '<span class="no" title="Wrong">✗</span>'
+      : l.peeked ? '<span title="Peeked">👀</span>' : '<span class="ok" title="Right">✓</span>').join('');
+    const times = w.avg === null ? '' : w.tries.length > 1 ? `avg ${secs(w.avg)} · best ${secs(w.best)}` : secs(w.avg);
+    return `<li><span class="rword"><span lang="ja">${esc(w.id)}</span>${k ? `<small${isKanjiWord(w.id) ? ' lang="ja"' : ''}>${esc(shortOf(k))}</small>` : ''}</span>` +
+      `<span class="rcount">×${w.tries.length}</span>` +
+      `<span class="rtries" aria-label="${w.tries.map(l => !l.correct ? 'wrong' : l.peeked ? 'peeked' : 'right').join(', ')}">${marks}</span>` +
+      `<span class="rtimes">${times}</span></li>`;
+  }).join('');
+}
+// One row per kana, kanji or word in the round (reading and drawing it share one), in the order
+// they were answered, then sorted so the ones you struggled with come first: most wrong, then most
+// peeked, then slowest on average. Words with no timed try go after the timed ones.
+function wordRows(log) {
+  const byId = new Map();
+  for (const l of log) {
+    const id = idOf(l.id);
+    if (!byId.has(id)) byId.set(id, { id, tries: [] });
+    byId.get(id).tries.push(l);
+  }
+  const rows = [...byId.values()];
+  for (const w of rows) {
+    const times = w.tries.filter(l => typeof l.think === 'number').map(l => l.think);
+    w.wrong = w.tries.filter(l => !l.correct).length;
+    w.peeks = w.tries.filter(l => l.correct && l.peeked).length;
+    w.avg = times.length ? times.reduce((a, b) => a + b, 0) / times.length : null;
+    w.best = times.length ? Math.min(...times) : null;
+  }
+  return rows.sort((a, b) => b.wrong - a.wrong || b.peeks - a.peeks || (b.avg ?? -1) - (a.avg ?? -1));
 }
 const statsDlg = $('#roundStats');
 $('#roundStatsBtn').addEventListener('click', () => {
   if (!lastRun || !lastRun.log) return;
   roundStats(lastRun);
+  $('#roundStats .rbody').scrollTop = 0;
   if (statsDlg.showModal) statsDlg.showModal(); else statsDlg.setAttribute('open', '');
 });
 
